@@ -107,6 +107,35 @@ test('the command line explains what is missing', async () => {
   assert.match(help.stdout, /kenong <command>/);
 });
 
+test('check names the publisher for each account and what it is missing', async () => {
+  const setupInfo = await setup();
+  const reminder = await cli(['check'], setupInfo);
+  assert.equal(reminder.code, 0, reminder.stderr);
+  assert.match(reminder.stdout, /account buildclub\.indo: reminder only/);
+
+  const platformConfig = join(setupInfo.dir, 'platform.json');
+  await writeFile(
+    platformConfig,
+    JSON.stringify({
+      data_dir: join(setupInfo.dir, 'platform-data'),
+      accounts: [{ id: 'buildclub.indo', platform: 'instagram', publisher: 'instagram' }],
+    }),
+  );
+  const missing = await cli(['check'], { ...setupInfo, configPath: platformConfig });
+  assert.equal(missing.code, 1);
+  assert.match(missing.stdout, /instagram needs KENONG_INSTAGRAM_TOKEN, KENONG_INSTAGRAM_USER_ID/);
+  const present = await cli(
+    ['check'],
+    { ...setupInfo, configPath: platformConfig },
+    {
+      KENONG_INSTAGRAM_TOKEN: 'placeholder-token',
+      KENONG_INSTAGRAM_USER_ID: '17841400000000000',
+    },
+  );
+  assert.equal(present.code, 0, present.stderr);
+  assert.match(present.stdout, /instagram, credentials present/);
+});
+
 test('due prints the read-only answer as JSON', async () => {
   const setupInfo = await setup();
   const due = await cli(['due'], setupInfo);

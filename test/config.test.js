@@ -43,11 +43,21 @@ test('bad configs are refused with a plain reason', () => {
     [{ accounts: [account], transport: { kind: 'pigeon' } }, /transport.kind has to be one of/],
     [{ accounts: [account], transport: { kind: 'http' } }, /needs transport.url/],
     [{ accounts: [account], public_url: 'kenong.example' }, /public_url has to be the address/],
+    [{ accounts: [{ id: 'mine', platform: 'x', publisher: 'x' }] }, /asks for X, which Kenong will not post to/],
+    [{ accounts: [{ id: 'mine', platform: 'tiktok', publisher: 'tiktok' }] }, /has publisher "tiktok"/],
+    [{ accounts: [{ id: 'mine', platform: 'youtube', privacy: 'secret' }] }, /has privacy "secret"/],
+    [{ platform_retry_limit: 0 }, /platform_retry_limit has to be a whole number/],
   ];
   for (const [overrides, pattern] of cases) {
     assert.throws(() => validateConfig(withDefaults(overrides)), pattern, JSON.stringify(overrides));
   }
   assert.throws(() => validateConfig(null), /has to be a JSON object/);
+});
+
+test('an account can name its platform publisher and a privacy setting', () => {
+  const config = validateConfig(withDefaults({ accounts: [{ id: 'mine', platform: 'youtube', publisher: 'youtube', privacy: 'unlisted' }] }));
+  assert.equal(config.accounts[0].publisher, 'youtube');
+  assert.equal(config.accounts[0].privacy, 'unlisted');
 });
 
 test('a public url is accepted when it is a real address', () => {

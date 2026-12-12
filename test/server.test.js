@@ -335,6 +335,26 @@ test('the page can edit a caption and skip, and refuses anything else', async ()
   }
 });
 
+test('the media route serves the image with no token, because Instagram fetches it', async () => {
+  const env = await makeEnv();
+  const server = await startServer(env);
+  try {
+    const created = await postJson(server.base, '/api/posts', draft());
+    const name = created.body.post.image.path.replace('blobs/', '');
+    const response = await fetch(`${server.base}/media/${name}`);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'image/jpeg');
+    assert.match(response.headers.get('cache-control'), /immutable/);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), jpegBytes());
+    const traversal = await fetch(`${server.base}/media/..%2Fstate.json`);
+    assert.equal(traversal.status, 400);
+    const missing = await fetch(`${server.base}/media/${'b'.repeat(64)}.jpg`);
+    assert.equal(missing.status, 500);
+  } finally {
+    await server.close();
+  }
+});
+
 test('the due endpoint needs the token and hands over the page link', async () => {
   const env = await makeEnv();
   env.config.public_url = 'https://kenong.example';
