@@ -41,6 +41,25 @@ export function pngBytes(size = 64) {
   return bytes;
 }
 
+// Placeholder credentials for the adapter tests. None of them is real, and the
+// default fetch below throws, so a test that forgets to stub a call fails loudly
+// instead of reaching a platform.
+export const TEST_ENV = {
+  KENONG_INSTAGRAM_TOKEN: 'test-instagram-token',
+  KENONG_INSTAGRAM_USER_ID: '17841400000000000',
+  KENONG_TELEGRAM_BOT_TOKEN: 'test-bot-token',
+  KENONG_TELEGRAM_CHAT_ID: '@pythonid',
+  KENONG_LINKEDIN_TOKEN: 'test-linkedin-token',
+  KENONG_LINKEDIN_PERSON_ID: 'abc123person',
+  KENONG_YOUTUBE_TOKEN: 'test-youtube-token',
+};
+
+export function noNetwork() {
+  return async (url) => {
+    throw new Error(`a test tried to reach the network: ${url}`);
+  };
+}
+
 export function testConfig(overrides = {}) {
   return validateConfig(
     withDefaults({
@@ -87,7 +106,7 @@ export async function makeEnv({ overrides = {}, start = '2026-12-12T03:00:00.000
   await mkdir(dataDir, { recursive: true });
   const config = testConfig(overrides);
   const store = await Store.open(join(dataDir, 'state.json'));
-  const publisher = createPublisher(config);
+  const publisher = createPublisher(config, { env: TEST_ENV, dataDir, fetchImpl: noNetwork() });
   const imagePath = join(dir, 'photo.jpg');
   await writeFile(imagePath, jpegBytes());
   const clock = createClock(start);
