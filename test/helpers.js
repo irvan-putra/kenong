@@ -1,0 +1,91 @@
+// Shared scaffolding for the tests: a temp data folder, a config, a store, a
+// transport that keeps what it was asked to send, and a clock that only moves
+// when a test moves it.
+
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { validateConfig, withDefaults } from '../src/config.js';
+import { createPublisher } from '../src/publishers/index.js';
+import { Store } from '../src/store.js';
+
+export const JPEG_SIGNATURE = [0xff, 0xd8, 0xff, 0xe0];
+export const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+export function jpegBytes(size = 64) {
+  const bytes = Buffer.alloc(Math.max(size, 16));
+  JPEG_SIGNATURE.forEach((byte, index) => {
+    bytes[index] = byte;
+  });
+  return bytes;
+}
+
+export function pngBytes(size = 64) {
+  const bytes = Buffer.alloc(Math.max(size, 16));
+  PNG_SIGNATURE.forEach((byte, index) => {
+    bytes[index] = byte;
+  });
+  return bytes;
+}
+
+export function testConfig(overrides = {}) {
+  return validateConfig(
+    withDefaults({
+      slots: ['19:30'],
+      approval_lead_minutes: 60,
+      nudge_after_minutes: 60,
+      accounts: [{ id: 'buildclub.indo', platform: 'instagram', note: 'reminder only' }],
+      ...overrides,
+    }),
+  );
+}
+
+export function createMemoryTransport({ failOnSend = false } = {}) {
+  const sent = [];
+  return {
+    name: 'memory',
+    sent,
+    async send(message) {
+      if (failOnSend) {
+        throw new Error('the transport is down');
+      }
+      sent.push(message);
+      return { messageId: `mem-${sent.length}` };
+    },
+  };
+}
+
+export function createClock(start = '2026-12-12T03:00:00.000Z') {
+  let current = new Date(start);
+  return {
+    now: () => current,
+    set: (iso) => {
+      current = new Date(iso);
+    },
+    advance: (minutes) => {
+      current = new Date(current.getTime() + minutes * 60000);
+    },
+  };
+}
+
+export async function makeEnv({ overrides = {}, start = '2026-12-12T03:00:00.000Z', transport = createMemoryTransport() } = {}) {
+  const dir = await mkdtemp(join(tmpdir(), 'kenong-test-'));
+  const dataDir = join(dir, 'data');
+  await mkdir(dataDir, { recursive: true });
+  const config = testConfig(overrides);
+  const store = await Store.open(join(dataDir, 'state.json'));
+  const publisher = createPublisher(config);
+  const imagePath = join(dir, 'photo.jpg');
+  await writeFile(imagePath, jpegBytes());
+  const clock = createClock(start);
+  return { dir, dataDir, config, store, publisher, transport, imagePath, clock };
+}
+
+// A tiny seeded generator, so a failing fuzz run can be repeated exactly.
+export function seededRandom(seed = 1) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+}
