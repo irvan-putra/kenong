@@ -10,6 +10,7 @@ export const DEFAULT_CONFIG = {
   data_dir: 'data',
   slots: ['19:30'],
   approval_lead_minutes: 24 * 60,
+  public_url: null,
   nudge_after_minutes: 60,
   transport: { kind: 'console' },
   accounts: [],
@@ -70,6 +71,11 @@ export function validateConfig(config) {
       throw new ConfigError(`account ${account.id} is listed twice`);
     }
     ids.add(account.id);
+  }
+  if (config.public_url !== null && config.public_url !== undefined) {
+    if (typeof config.public_url !== 'string' || !/^https?:\/\/[^\s]+$/.test(config.public_url)) {
+      throw new ConfigError('public_url has to be the address Kenong is reached at, starting with http:// or https://');
+    }
   }
   const transport = config.transport ?? {};
   if (!TRANSPORT_KINDS.includes(transport.kind)) {
