@@ -30,10 +30,10 @@ async function setup() {
   return { dir, configPath, imagePath };
 }
 
-async function cli(args, setupInfo) {
+async function cli(args, setupInfo, extraEnv = {}) {
   try {
     const { stdout, stderr } = await run(process.execPath, [bin, ...args], {
-      env: { ...process.env, KENONG_CONFIG: setupInfo.configPath },
+      env: { ...process.env, KENONG_CONFIG: setupInfo.configPath, ...extraEnv },
       cwd: setupInfo.dir,
     });
     return { code: 0, stdout, stderr };
@@ -105,6 +105,29 @@ test('the command line explains what is missing', async () => {
   const help = await cli(['help'], setupInfo);
   assert.equal(help.code, 0);
   assert.match(help.stdout, /kenong <command>/);
+});
+
+test('due prints the read-only answer as JSON', async () => {
+  const setupInfo = await setup();
+  const due = await cli(['due'], setupInfo);
+  assert.equal(due.code, 0, due.stderr);
+  const parsed = JSON.parse(due.stdout);
+  assert.equal(parsed.count, 0);
+  assert.equal(parsed.nothing_due, true);
+  assert.match(parsed.next_slot_wib, /19:30 WIB$/);
+  assert.equal(parsed.page_path, null);
+  const withKey = await cli(['due'], setupInfo, { KENONG_PAGE_KEY: 'page-key-for-tests-0123456789' });
+  assert.equal(JSON.parse(withKey.stdout).page_path, '/approve/page-key-for-tests-0123456789/');
+});
+
+test('serve refuses to start without its two secrets', async () => {
+  const setupInfo = await setup();
+  const noToken = await cli(['serve'], setupInfo);
+  assert.equal(noToken.code, 1);
+  assert.match(noToken.stderr, /refusing to start without a token/);
+  const noPageKey = await cli(['serve'], setupInfo, { KENONG_TOKEN: 'a-test-token' });
+  assert.equal(noPageKey.code, 1);
+  assert.match(noPageKey.stderr, /refusing to start without KENONG_PAGE_KEY/);
 });
 
 test('a caption file is read as the caption', async () => {

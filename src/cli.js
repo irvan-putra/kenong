@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { approveBatch, handleReply } from './approval.js';
 import { loadConfig } from './config.js';
+import { dueSummary } from './due.js';
 import { createPost } from './post.js';
 import { createPublisher } from './publishers/index.js';
 import { summarise } from './render.js';
@@ -22,11 +23,13 @@ const USAGE = `kenong <command> [options]
   approve-batch   <post-id> [<post-id> ...]
   tick
   slots
+  due             the read-only answer: what needs him now, and the next slot
   check
-  serve           [--port 8787] [--insecure]
+  serve           [--port 8787] [--insecure] [--no-page]
 
 Every command takes --config <path> (default: $KENONG_CONFIG or ./kenong.json).
-serve needs KENONG_TOKEN in the environment unless --insecure is passed.`;
+serve needs KENONG_TOKEN and KENONG_PAGE_KEY in the environment unless
+--insecure (local runs only) and --no-page (API only) say otherwise.`;
 
 export function parseArgs(argv) {
   const args = { _: [] };
@@ -91,6 +94,15 @@ export async function runCli(argv, { stdout = (line) => console.log(line), stder
       const next = nextSlotAfter(new Date(), config.slots);
       stdout(`slots: ${config.slots.join(', ')} WIB`);
       stdout(`next: ${formatWib(next)}`);
+      return 0;
+    }
+
+    if (command === 'due') {
+      const { config, store } = await openEnv(args, env);
+      const pageKey = env.KENONG_PAGE_KEY ?? null;
+      const pagePath = pageKey ? `/approve/${pageKey}/` : null;
+      const pageUrl = pageKey && config.public_url ? `${config.public_url.replace(/\/+$/, '')}${pagePath}` : null;
+      stdout(JSON.stringify(dueSummary({ store, config, pagePath, pageUrl, now: new Date() }), null, 2));
       return 0;
     }
 
@@ -185,12 +197,19 @@ export async function runCli(argv, { stdout = (line) => console.log(line), stder
     if (command === 'serve') {
       const { config, dataDir, store, transport, publisher } = await openEnv(args, env);
       const token = env.KENONG_TOKEN ?? null;
-      assertServerReady({ token, allowInsecure: Boolean(args.insecure) });
+      const pageKey = env.KENONG_PAGE_KEY ?? null;
+      assertServerReady({ token, allowInsecure: Boolean(args.insecure), pageKey, pageDisabled: Boolean(args['no-page']) });
       const port = Number(args.port ?? env.KENONG_PORT ?? 8787);
-      const server = createKenongServer({ store, config, transport, publisher, token, dataDir, log: stderr });
+      const server = createKenongServer({ store, config, transport, publisher, token, pageKey, dataDir, log: stderr });
       await new Promise((ready) => server.listen(port, '127.0.0.1', ready));
       const address = server.address();
       stdout(`kenong listening on http://127.0.0.1:${address.port}`);
+      if (pageKey) {
+        stdout(`approval page: /approve/<KENONG_PAGE_KEY>/ (${pageKey.length} characters, kept out of the log)`);
+        stdout('the full link is in GET /api/due as page_path, and as page_url when public_url is set');
+      } else {
+        stdout('approval page: off, API only');
+      }
       const loop = startLoop({ store, config, transport, publisher, intervalMinutes: 5, log: stderr });
       loop.run();
       return 0;
