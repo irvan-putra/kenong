@@ -93,7 +93,7 @@ Every route except `/api/health` needs `authorization: Bearer $KENONG_TOKEN`.
 
 ```sh
 npm test          # node --test, no test framework to install
-npm run coverage  # line coverage 97.8%, branch 92.8% at the first landing
+npm run coverage  # line coverage 97.5%, branch 92.7% at the first landing
 npm run lint      # eslint, flat config, no preset packages
 npm run format    # prettier --check
 npm run check     # node --check over every source file
