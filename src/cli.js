@@ -7,7 +7,7 @@ import { approveBatch, handleReply } from './approval.js';
 import { loadConfig } from './config.js';
 import { dueSummary } from './due.js';
 import { createPost } from './post.js';
-import { createPublisher } from './publishers/index.js';
+import { createPublisher, credentialReport } from './publishers/index.js';
 import { summarise } from './render.js';
 import { startLoop, tick } from './scheduler.js';
 import { assertServerReady, createKenongServer } from './server.js';
@@ -63,13 +63,13 @@ async function textFrom(args, flag) {
   return null;
 }
 
-async function openEnv(args, env) {
+async function openEnv(args, env, { withPublisher = true } = {}) {
   const configPath = typeof args.config === 'string' ? args.config : (env.KENONG_CONFIG ?? 'kenong.json');
   const config = await loadConfig(configPath);
   const dataDir = resolve(config.data_dir);
   const store = await Store.open(join(dataDir, 'state.json'));
   const transport = createTransport(config, { token: env.KENONG_TOKEN });
-  const publisher = createPublisher(config);
+  const publisher = withPublisher ? createPublisher(config, { env, dataDir }) : null;
   return { config, dataDir, store, transport, publisher };
 }
 
@@ -82,10 +82,37 @@ export async function runCli(argv, { stdout = (line) => console.log(line), stder
   }
   try {
     if (command === 'check') {
-      const { config, dataDir } = await openEnv(args, env);
+      const { config, dataDir } = await openEnv(args, env, { withPublisher: false });
       stdout(`config ok: ${config.accounts.length} account(s), slots ${config.slots.join(', ')} WIB`);
       stdout(`data: ${dataDir}`);
       stdout(`transport: ${config.transport.kind}`);
+      let problem = null;
+      for (const entry of credentialReport(config, env)) {
+        if (entry.publisher === 'reminder') {
+          stdout(`account ${entry.account}: reminder only`);
+          continue;
+        }
+        if (!entry.known) {
+          problem = `account ${entry.account}: unknown publisher ${entry.publisher}`;
+          stdout(problem);
+          continue;
+        }
+        if (entry.missing.length > 0) {
+          problem = `account ${entry.account}: ${entry.publisher} needs ${entry.missing.join(', ')}`;
+          stdout(problem);
+          continue;
+        }
+        stdout(`account ${entry.account}: ${entry.publisher}, credentials present`);
+      }
+      if (problem) {
+        return 1;
+      }
+      try {
+        createPublisher(config, { env, dataDir });
+      } catch (error) {
+        stderr(`${error.name}: ${error.message}`);
+        return 1;
+      }
       return 0;
     }
 
@@ -204,6 +231,9 @@ export async function runCli(argv, { stdout = (line) => console.log(line), stder
       await new Promise((ready) => server.listen(port, '127.0.0.1', ready));
       const address = server.address();
       stdout(`kenong listening on http://127.0.0.1:${address.port}`);
+      for (const entry of credentialReport(config, env)) {
+        stdout(`publisher: ${entry.account} -> ${entry.publisher}${entry.missing.length ? ` (missing ${entry.missing.join(', ')})` : ''}`);
+      }
       if (pageKey) {
         stdout(`approval page: /approve/<KENONG_PAGE_KEY>/ (${pageKey.length} characters, kept out of the log)`);
         stdout('the full link is in GET /api/due as page_path, and as page_url when public_url is set');
