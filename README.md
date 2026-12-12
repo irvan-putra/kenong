@@ -24,7 +24,9 @@ Pre-approving a batch is the same approval applied to several posts at once, for
 
 ## What this version does not do
 
-No platform adapters. Nothing is published through Instagram, Telegram, LinkedIn, YouTube or X yet: every post is delivered as a reminder package for you to post by hand. That is on purpose. The queue, the gate, the reminder and the history are the parts every adapter needs, and they are the parts worth getting right first. See the roadmap below.
+Nothing is connected to a platform yet. The adapters for Instagram, Telegram, LinkedIn and YouTube are written and tested against recorded responses, but no app was created on any platform, no token exists, and no post has been published: until you set an account's `publisher` and its credential, that account is a reminder you post by hand.
+
+X is not an adapter and will not become one: it charges per post, so it stays reminder-only and the config refuses to name it.
 
 Kenong does not send notifications. The approval page is where the queue lives and a read-only endpoint says what is due; the nudge that reaches you is somebody else's job, deliberately.
 
@@ -87,6 +89,26 @@ If the key is lost, the page is unreachable until it is rotated; nothing is lost
 
 `kind` is one of `approval_waiting`, `late_choice_waiting`, `missed_waiting` or `post_by_hand`, so whoever reads it can decide what the nudge should say without guessing. `overdue` is true when the slot has already passed, which for `missed_waiting` and `post_by_hand` is the normal case.
 
+## Publishing adapters
+
+Four platforms have an adapter: Instagram, Telegram, LinkedIn (your member profile) and YouTube. An account picks one with `publisher` in the config; everything else stays a reminder, which is a first-class path rather than a fallback.
+
+Each adapter reads its credential from the environment and the process refuses to start without it, naming the variable. `kenong check` prints each account's publisher and what is missing.
+
+| Account setting          | Credential                                             | Account it needs                                                 |
+| ------------------------ | ------------------------------------------------------ | ---------------------------------------------------------------- |
+| `publisher: "instagram"` | `KENONG_INSTAGRAM_TOKEN`, `KENONG_INSTAGRAM_USER_ID`   | an Instagram professional account, a Meta app in Standard Access |
+| `publisher: "telegram"`  | `KENONG_TELEGRAM_BOT_TOKEN`, `KENONG_TELEGRAM_CHAT_ID` | a bot from @BotFather, added to the channel or group             |
+| `publisher: "linkedin"`  | `KENONG_LINKEDIN_TOKEN`, `KENONG_LINKEDIN_PERSON_ID`   | your own member profile, an app with Share on LinkedIn           |
+| `publisher: "youtube"`   | `KENONG_YOUTUBE_TOKEN`                                 | a Google Cloud project with the YouTube Data API, a channel      |
+
+The setup steps, the rough time each one takes, the limits and what breaks if a platform changes its rules are in `docs/platform-adapters.md`. Two limits are worth knowing before choosing:
+
+- Instagram fetches the image itself, so `public_url` is required and the image is served at `/media/<content-hash>`, which is public by design. Only JPEG is accepted; a PNG is refused before any call.
+- YouTube takes video and the queue holds images, so that adapter is written and tested but not useful until the queue can hold a video file.
+
+When a platform refuses a post, the failure is classified and recorded on the post rather than reported as one generic error. A rejected token, a missing scope or a refused post falls back to a reminder with the reason on it; a rate limit or a platform outage is retried on the next tick up to `platform_retry_limit` times and then falls back. Either way the post still ends up in front of you instead of vanishing.
+
 ## How it is built
 
 Node 22, no runtime dependencies. The queue is one JSON file, written whole and atomically, so a crash leaves the previous version rather than half a write. Images are stored by content hash in `data/blobs/`, so the queue holds the exact bytes it will deliver and a re-used image is stored once. Every state change is appended to that post's own history with its time and reason.
@@ -125,8 +147,11 @@ node bin/kenong.js check                # config is read and checked, nothing ru
 node bin/kenong.js draft --account buildclub.indo --caption-file caption.txt --image photo.jpg --at 2026-12-20T19:30
 node bin/kenong.js due                  # what needs him now, and the next slot
 node bin/kenong.js queue
+node bin/kenong.js check                # config, and which accounts need which credential
 node bin/kenong.js serve --port 8787    # the ticker, the approval page and the API
 ```
+
+An account with a platform publisher also needs that platform's credential in the environment; `check` names the missing one. Nothing is connected until you set it.
 
 `serve` refuses to start without both secrets: `KENONG_TOKEN` for the API, `KENONG_PAGE_KEY` for the page. `--insecure` skips the token check for a local run on your own machine and nothing else; `--no-page` runs the API without the page. Neither secret belongs in the config file.
 
@@ -156,24 +181,25 @@ The API needs `authorization: Bearer $KENONG_TOKEN` on every route except `/api/
 
 ```sh
 npm test          # node --test, no test framework to install
-npm run coverage  # line coverage 99.2%, branch 94.5% at this landing
+npm run coverage  # line coverage 99.0%, branch 94.7% at this landing
 npm run lint      # eslint, flat config, no preset packages
 npm run format    # prettier --check
 npm run check     # node --check over every source file
 ```
 
-The tests that matter most are behavioural: an unapproved draft at its slot posts nothing and becomes a reminder; an approved one is delivered; a tick run twice sends one message; a batch approval skips the posts whose slot has already passed; a failed send leaves the draft alone so the next tick retries. The page has its own tests for the three answers, the escaping of a caption that contains markup, the image size line, and the case where the image is missing from disk. `test/invariants.test.js` runs 40 seeded simulations of random timing and random replies and asserts that no post is ever published without an approval, plus a fuzz over reply text and a 300-post load tick.
+The tests that matter most are behavioural: an unapproved draft at its slot posts nothing and becomes a reminder; an approved one is delivered; a tick run twice sends one message; a batch approval skips the posts whose slot has already passed; a failed send leaves the draft alone so the next tick retries. The page has its own tests for the three answers, the escaping of a caption that contains markup, the image size line, and the case where the image is missing from disk. `test/invariants.test.js` runs 40 seeded simulations of random timing and random replies and asserts that no post is ever published without an approval, plus a fuzz over reply text and a 300-post load tick. The adapters are tested against recorded responses with a mock fetch that throws if a test ever tries to reach a real platform, and the queue's answer to each class of platform failure has its own test.
 
 ## Roadmap
 
-- Instagram publishing: Content Publishing, two calls per post, Standard Access for an account you own, a long-lived token.
-- Telegram publishing: a bot in the channel or group, no review.
-- LinkedIn member posting, and YouTube uploads once there is video in the queue.
-- X stays a reminder. It charges per post and Kenong will not bill per post.
-- A catch-up window for API posts that came due while the process was down, so a missed slot becomes a reminder rather than a silent hole.
+- Connect the first account: set its `publisher`, add the credential, and publish one post through the real platform to see the adapter work end to end. Instagram and Telegram are the two shortest setups.
+- Video in the queue, so the YouTube adapter has something to send.
+- A token refresher for the Instagram long-lived token, which lasts 60 days and is the thing most likely to lapse.
 - Per-platform image checks on the approval page: format, size and aspect for the account the post is for, so a wrong crop is caught before it goes out.
+- A catch-up window for platform posts that came due while the process was down, so a missed slot becomes a reminder rather than a silent hole.
 - A chat adapter for the approvals, if the page turns out to be one tap too many on a busy day. The transport seam is still there.
 - Per-account posting windows, and more than one person approving.
+
+X is not on the roadmap. It charges per post and Kenong will not bill per post.
 
 The reasoning behind each design choice, with the platform facts and the date they were read, is on the review page: <https://vanipy.com/kaji/kenong/>.
 
