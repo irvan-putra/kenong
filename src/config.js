@@ -10,6 +10,7 @@ export const DEFAULT_CONFIG = {
   data_dir: 'data',
   slots: ['19:30'],
   approval_lead_minutes: 24 * 60,
+  platform_retry_limit: 3,
   public_url: null,
   nudge_after_minutes: 60,
   transport: { kind: 'console' },
@@ -17,6 +18,8 @@ export const DEFAULT_CONFIG = {
 };
 
 export const TRANSPORT_KINDS = ['console', 'http'];
+export const PUBLISHERS = ['reminder', 'instagram', 'telegram', 'linkedin', 'youtube'];
+export const PRIVACY = ['public', 'unlisted', 'private'];
 
 function requirePositiveInteger(value, name) {
   if (!Number.isInteger(value) || value <= 0) {
@@ -43,6 +46,17 @@ function checkAccount(account, index) {
   if (account.max_caption !== undefined && (!Number.isInteger(account.max_caption) || account.max_caption <= 0)) {
     throw new ConfigError(`account ${account.id} has a max_caption that is not a positive whole number`);
   }
+  if (account.publisher !== undefined) {
+    if (account.publisher === 'x') {
+      throw new ConfigError(`account ${account.id} asks for X, which Kenong will not post to: X charges per post, so it stays reminder-only`);
+    }
+    if (!PUBLISHERS.includes(account.publisher)) {
+      throw new ConfigError(`account ${account.id} has publisher "${account.publisher}"; use ${PUBLISHERS.join(', ')}`);
+    }
+  }
+  if (account.privacy !== undefined && !PRIVACY.includes(account.privacy)) {
+    throw new ConfigError(`account ${account.id} has privacy "${account.privacy}"; use ${PRIVACY.join(', ')}`);
+  }
 }
 
 export function validateConfig(config) {
@@ -61,6 +75,7 @@ export function validateConfig(config) {
   config.slots.forEach(checkSlot);
   requirePositiveInteger(config.approval_lead_minutes, 'approval_lead_minutes');
   requirePositiveInteger(config.nudge_after_minutes, 'nudge_after_minutes');
+  requirePositiveInteger(config.platform_retry_limit, 'platform_retry_limit');
   if (!Array.isArray(config.accounts) || config.accounts.length === 0) {
     throw new ConfigError('accounts has to list at least one account');
   }
