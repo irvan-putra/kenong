@@ -56,16 +56,17 @@ export function approvalMessage(post, config) {
   });
 }
 
-export function reminderMessage(post, { config, nudgeMinutes = 60, now = new Date(), missed = false } = {}) {
-  const { label, note } = accountLine(post, config ?? { accounts: [] });
+export function reminderMessage(post, { config, nudgeMinutes = 60, now = new Date(), missed = false, note = null } = {}) {
+  const { label, note: accountNote } = accountLine(post, config ?? { accounts: [] });
   const scheduled = new Date(post.scheduled_at);
   const passed = now.getTime() - scheduled.getTime() > 60000;
+  const deliveryNote = note ? `${accountNote}. ${note}` : accountNote;
   const heading = missed ? 'Kenong · reminder to post (nothing posted)' : 'Kenong · reminder to post';
   const lines = [passed ? `${heading}, its slot has passed` : heading, ''];
   if (missed) {
     lines.push('This slot arrived without an approval, so nothing posted.', '');
   }
-  lines.push(`Account: ${label}`, `Time: ${formatWib(scheduled)}${passed ? ', which has passed' : ''}`, `Delivery: ${note}`, '', 'Copy this caption:', fence(post.caption));
+  lines.push(`Account: ${label}`, `Time: ${formatWib(scheduled)}${passed ? ', which has passed' : ''}`, `Delivery: ${deliveryNote}`, '', 'Copy this caption:', fence(post.caption));
   if (post.first_comment) {
     lines.push('First comment:', fence(post.first_comment));
   }

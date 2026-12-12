@@ -64,9 +64,14 @@ export async function tick({ store, config, transport, publisher, now = new Date
     if (new Date(post.scheduled_at).getTime() > now.getTime()) {
       continue;
     }
-    await publishPost({ store, config, transport, publisher, post, now, late: false, reason: 'published at its slot' });
-    actions.push({ type: 'published', post_id: post.id });
-    log(`published ${post.id} as a reminder`);
+    const outcome = await publishPost({ store, config, transport, publisher, post, now, late: false, reason: 'published at its slot' });
+    if (outcome.deferred) {
+      actions.push({ type: 'deferred', post_id: post.id, platform: outcome.error.platform, kind: outcome.error.name });
+      log(`${outcome.error.platform} deferred ${post.id}: ${outcome.error.message}`);
+      continue;
+    }
+    actions.push({ type: 'published', post_id: post.id, delivery: outcome.delivery });
+    log(outcome.fellBack ? `${post.id} fell back to a reminder after ${outcome.failure.platform} refused it` : `published ${post.id} through ${outcome.delivery}`);
   }
 
   for (const reminder of store.reminders()) {

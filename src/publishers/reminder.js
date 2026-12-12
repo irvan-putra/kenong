@@ -8,12 +8,13 @@ import { addMinutes } from '../time.js';
 export function createReminderPublisher() {
   return {
     name: 'reminder',
-    async publish({ post, transport, config, now }) {
+    async publish({ post, transport, config, now, note = null }) {
       const message = reminderMessage(post, {
         config,
         nudgeMinutes: config.nudge_after_minutes,
         now,
         missed: post.state === 'missed',
+        note,
       });
       const sent = await transport.send(message);
       const reminder = {
