@@ -1,0 +1,26 @@
+{
+  "name": "kenong",
+  "version": "0.1.0",
+  "description": "A posting queue with an approval gate: draft a post, approve it in chat, and let Kenong either publish it or turn the slot into a reminder.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "bin": {
+    "kenong": "./bin/kenong.js"
+  },
+  "scripts": {
+    "start": "node bin/kenong.js serve",
+    "test": "node --test test/*.test.js",
+    "coverage": "node --test --experimental-test-coverage test/*.test.js",
+    "check": "node --check src/*.js src/*/*.js bin/kenong.js test/*.js",
+    "lint": "eslint .",
+    "format": "prettier --check .",
+    "format:write": "prettier --write ."
+  },
+  "devDependencies": {
+    "eslint": "10.17.0",
+    "prettier": "3.10.2"
+  }
+}
