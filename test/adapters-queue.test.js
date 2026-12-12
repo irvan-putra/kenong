@@ -91,9 +91,9 @@ test('a rejected token turns the post into a reminder, with the reason on it', a
   assert.equal(failed.detail.platform, 'instagram');
   assert.equal(failed.detail.retryable, false);
   const fellBack = env.store.eventsFor(post.id).find((event) => event.type === 'platform_fell_back');
-  assert.match(fellBack.detail.note, /instagram did not take it/);
+  assert.match(fellBack.detail.note, /^Instagram did not take it: did not accept the token/);
   const reminder = env.transport.sent.find((message) => message.kind === 'reminder');
-  assert.match(reminder.text, /instagram did not take it/);
+  assert.match(reminder.text, /Instagram did not take it/);
   assert.match(reminder.text, /Copy this caption/);
 });
 

@@ -8,7 +8,7 @@ export async function request(platform, fetchImpl, url, options = {}) {
   try {
     response = await fetchImpl(url, options);
   } catch (error) {
-    throw new PlatformUnavailableError(platform, `could not reach ${platform}: ${error.message}`);
+    throw new PlatformUnavailableError(platform, `could not reach the platform: ${error.message}`);
   }
   let text = '';
   try {

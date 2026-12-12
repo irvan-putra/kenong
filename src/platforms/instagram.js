@@ -49,7 +49,7 @@ export function createInstagramPublisher({
     name: 'instagram',
     async publish({ post, config }) {
       if (post.image.mime !== 'image/jpeg') {
-        throw new PlatformRejectedError('instagram', `Instagram publishes JPEG images and this one is ${post.image.mime}`, {
+        throw new PlatformRejectedError('instagram', `this adapter publishes JPEG images and this one is ${post.image.mime}`, {
           code: 'unsupported_image_type',
         });
       }

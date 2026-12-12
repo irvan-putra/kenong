@@ -70,28 +70,28 @@ export function errorForResponse(platform, response, body, text = '') {
   const options = { code, status, retryAfterSeconds: retryAfter(response) };
 
   if (status === 429) {
-    return new PlatformRateLimitError(platform, `${platform} is rate limiting this app: ${said}`, options);
+    return new PlatformRateLimitError(platform, `is rate limiting this app: ${said}`, options);
   }
   if (status === 401) {
-    return new PlatformAuthError(platform, `${platform} did not accept the token: ${said}`, options);
+    return new PlatformAuthError(platform, `did not accept the token: ${said}`, options);
   }
   if (status === 403) {
     const quota = reason === 'quotaExceeded' || reason === 'rateLimitExceeded';
     if (quota) {
-      return new PlatformRateLimitError(platform, `${platform} quota is spent: ${said}`, { ...options, retryable: false });
+      return new PlatformRateLimitError(platform, `quota is spent: ${said}`, { ...options, retryable: false });
     }
-    return new PlatformScopeError(platform, `${platform} refused the call for lack of permission: ${said}`, options);
+    return new PlatformScopeError(platform, `refused the call for lack of permission: ${said}`, options);
   }
   if (status >= 500) {
-    return new PlatformUnavailableError(platform, `${platform} is not answering properly (${status}): ${said}`, options);
+    return new PlatformUnavailableError(platform, `is not answering properly (${status}): ${said}`, options);
   }
   if (status === 422) {
-    return new PlatformRejectedError(platform, `${platform} refused the post: ${said}`, options);
+    return new PlatformRejectedError(platform, `refused the post: ${said}`, options);
   }
   if (status === 400 && (reason === 'invalid_grant' || type === 'OAuthException' || code === 190)) {
-    return new PlatformAuthError(platform, `${platform} did not accept the token: ${said}`, options);
+    return new PlatformAuthError(platform, `did not accept the token: ${said}`, options);
   }
-  return new PlatformRequestError(platform, `${platform} answered ${status}: ${said}`, options);
+  return new PlatformRequestError(platform, `answered ${status}: ${said}`, options);
 }
 
 // The credential checks each adapter runs before it will be used at all. A

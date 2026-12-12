@@ -36,7 +36,8 @@ export async function deliver({ store, config, transport, publisher, post, now }
     if (error.retryable && attempt < limit) {
       return { deferred: true, error, attempt };
     }
-    const note = `${error.platform} did not take it: ${error.message}${error.retryable ? ` (gave up after ${attempt} attempts)` : ''}`;
+    const label = error.platform.charAt(0).toUpperCase() + error.platform.slice(1);
+    const note = `${label} did not take it: ${error.message}${error.retryable ? ` (gave up after ${attempt} attempts)` : ''}`;
     const fallback = await reminder.publish({ post, transport, config, now, note });
     store.record({
       at: now.toISOString(),
