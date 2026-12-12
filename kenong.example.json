@@ -1,0 +1,19 @@
+{
+  "data_dir": "data",
+  "slots": ["19:30"],
+  "approval_lead_minutes": 1440,
+  "nudge_after_minutes": 60,
+  "transport": { "kind": "console" },
+  "accounts": [
+    {
+      "id": "buildclub.indo",
+      "platform": "instagram",
+      "note": "reminder only, no platform adapter yet"
+    },
+    {
+      "id": "whatsapp-broadcast",
+      "platform": "whatsapp",
+      "note": "no official posting API, always a reminder"
+    }
+  ]
+}
