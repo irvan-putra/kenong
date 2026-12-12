@@ -75,19 +75,3 @@ export async function createPost(store, config, input, { now = new Date(), dataD
   store.record({ at: stamp, type: 'drafted', post_id: post.id, detail: { account: post.account, scheduled_wib: post.scheduled_wib } });
   return post;
 }
-
-export function reschedule(post, when, { now, reason }) {
-  const stamp = now.toISOString();
-  post.history.push({
-    at: stamp,
-    from: post.state,
-    to: post.state,
-    reason,
-    scheduled_at_from: post.scheduled_at,
-    scheduled_at_to: when.toISOString(),
-  });
-  post.scheduled_at = when.toISOString();
-  post.scheduled_wib = toWibStamp(when);
-  post.updated_at = stamp;
-  return post;
-}
