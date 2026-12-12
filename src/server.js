@@ -124,6 +124,21 @@ export function createKenongServer({ store, config, transport, publisher, token,
         return;
       }
 
+      // Instagram fetches the image itself, so the bytes need an address with no
+      // bearer token. The name is the content hash: unguessable, and the same
+      // image is going public on the account anyway.
+      if (request.method === 'GET' && parts[0] === 'media' && parts[1] && parts.length === 2) {
+        const bytes = await readBlob(`${dataDir}/blobs`, parts[1]);
+        response.writeHead(200, {
+          'content-type': parts[1].endsWith('.png') ? 'image/png' : 'image/jpeg',
+          'content-length': bytes.length,
+          'cache-control': 'public, max-age=31536000, immutable',
+          'x-content-type-options': 'nosniff',
+        });
+        response.end(bytes);
+        return;
+      }
+
       if (parts[0] === 'approve') {
         if (!pageKey || !keyMatches(parts[1], pageKey)) {
           sendText(response, 404, 'not found');
