@@ -1,0 +1,26 @@
+// The reminder publisher: at the slot, send him everything needed to post by
+// hand, then nudge once if he has not marked it done.
+
+import { newId } from '../ids.js';
+import { reminderMessage } from '../render.js';
+import { addMinutes } from '../time.js';
+
+export function createReminderPublisher() {
+  return {
+    name: 'reminder',
+    async publish({ post, transport, config, now }) {
+      const message = reminderMessage(post, { nudgeMinutes: config.nudge_after_minutes, now });
+      const sent = await transport.send(message);
+      const reminder = {
+        id: newId('reminder', now),
+        post_id: post.id,
+        sent_at: now.toISOString(),
+        nudge_due_at: addMinutes(now, config.nudge_after_minutes).toISOString(),
+        nudged_at: null,
+        answered_at: null,
+        message_id: sent?.messageId ?? null,
+      };
+      return { delivery: 'reminder', messageId: reminder.message_id, reminder, message };
+    },
+  };
+}
