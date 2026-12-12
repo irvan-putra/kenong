@@ -20,6 +20,19 @@ export function jpegBytes(size = 64) {
   return bytes;
 }
 
+// A minimal JPEG that carries a real frame header, so the size reader has
+// something honest to read.
+export function jpegWithSize(width, height, extra = 32) {
+  const sof = Buffer.alloc(19);
+  sof.writeUInt16BE(0xffc0, 0);
+  sof.writeUInt16BE(17, 2);
+  sof[4] = 8;
+  sof.writeUInt16BE(height, 5);
+  sof.writeUInt16BE(width, 7);
+  sof[9] = 3;
+  return Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]), Buffer.alloc(14, 1), sof, Buffer.alloc(extra, 2), Buffer.from([0xff, 0xd9])]);
+}
+
 export function pngBytes(size = 64) {
   const bytes = Buffer.alloc(Math.max(size, 16));
   PNG_SIGNATURE.forEach((byte, index) => {
