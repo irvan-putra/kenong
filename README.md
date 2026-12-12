@@ -181,7 +181,7 @@ The API needs `authorization: Bearer $KENONG_TOKEN` on every route except `/api/
 
 ```sh
 npm test          # node --test, no test framework to install
-npm run coverage  # line coverage 99.0%, branch 94.7% at this landing
+npm run coverage  # line coverage 99.1%, branch 94.8% at this landing
 npm run lint      # eslint, flat config, no preset packages
 npm run format    # prettier --check
 npm run check     # node --check over every source file
