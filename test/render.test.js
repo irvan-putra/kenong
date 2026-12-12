@@ -42,17 +42,30 @@ test('a first comment shows up when there is one', () => {
 });
 
 test('the reminder package has the caption, the image and the checklist', () => {
-  const message = reminderMessage(post, { nudgeMinutes: 45, now: parseWib('2026-12-20T18:00') });
+  const message = reminderMessage(post, { config, nudgeMinutes: 45, now: parseWib('2026-12-20T18:00') });
   assert.equal(message.kind, 'reminder');
   assert.match(message.text, /reminder to post/);
   assert.match(message.text, /Copy this caption:/);
-  assert.match(message.text, /open instagram, post this image with this caption, then reply done/);
+  assert.match(message.text, /open Instagram, post this image with this caption, then reply done/);
+  assert.match(message.text, /Delivery: reminder only/);
   assert.match(message.text, /One nudge in 45 minutes/);
   assert.doesNotMatch(message.text, /which has passed/);
 });
 
+test('a reminder for a missed slot says nothing posted', () => {
+  const message = reminderMessage(post, { config, missed: true, now: parseWib('2026-12-20T19:30') });
+  assert.match(message.text, /reminder to post \(nothing posted\)/);
+  assert.match(message.text, /arrived without an approval, so nothing posted/);
+});
+
+test('a reminder sent at the slot does not read as late', () => {
+  const message = reminderMessage(post, { config, now: parseWib('2026-12-20T19:30') });
+  assert.doesNotMatch(message.text, /which has passed/);
+  assert.match(message.text, /^Kenong · reminder to post$/m);
+});
+
 test('a reminder for a slot that has passed says so', () => {
-  const message = reminderMessage(post, { now: parseWib('2026-12-20T21:00') });
+  const message = reminderMessage(post, { config, now: parseWib('2026-12-20T21:00') });
   assert.match(message.text, /its slot has passed/);
   assert.match(message.text, /Sun 20 Dec 2026, 19:30 WIB, which has passed/);
 });

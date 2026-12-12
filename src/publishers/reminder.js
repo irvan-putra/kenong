@@ -9,7 +9,12 @@ export function createReminderPublisher() {
   return {
     name: 'reminder',
     async publish({ post, transport, config, now }) {
-      const message = reminderMessage(post, { nudgeMinutes: config.nudge_after_minutes, now });
+      const message = reminderMessage(post, {
+        config,
+        nudgeMinutes: config.nudge_after_minutes,
+        now,
+        missed: post.state === 'missed',
+      });
       const sent = await transport.send(message);
       const reminder = {
         id: newId('reminder', now),

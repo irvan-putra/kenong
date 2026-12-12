@@ -7,6 +7,11 @@ function fence(text) {
   return ['```', text, '```'].join('\n');
 }
 
+function platformName(post) {
+  const name = post.platform ?? '';
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
 function accountLine(post, config) {
   const account = config.accounts.find((candidate) => candidate.id === post.account);
   const note = account?.note ?? 'reminder only, no API wired yet';
@@ -51,27 +56,23 @@ export function approvalMessage(post, config) {
   });
 }
 
-export function reminderMessage(post, { nudgeMinutes = 60, now = new Date() } = {}) {
-  const { label, note } = accountLine(post, { accounts: [] });
+export function reminderMessage(post, { config, nudgeMinutes = 60, now = new Date(), missed = false } = {}) {
+  const { label, note } = accountLine(post, config ?? { accounts: [] });
   const scheduled = new Date(post.scheduled_at);
-  const passed = scheduled.getTime() <= now.getTime();
-  const lines = [
-    passed ? 'Kenong · reminder to post (its slot has passed)' : 'Kenong · reminder to post',
-    '',
-    `Account: ${label}`,
-    `Time: ${formatWib(scheduled)}${passed ? ', which has passed' : ''}`,
-    `Delivery: ${note}`,
-    '',
-    'Copy this caption:',
-    fence(post.caption),
-  ];
+  const passed = now.getTime() - scheduled.getTime() > 60000;
+  const heading = missed ? 'Kenong · reminder to post (nothing posted)' : 'Kenong · reminder to post';
+  const lines = [passed ? `${heading}, its slot has passed` : heading, ''];
+  if (missed) {
+    lines.push('This slot arrived without an approval, so nothing posted.', '');
+  }
+  lines.push(`Account: ${label}`, `Time: ${formatWib(scheduled)}${passed ? ', which has passed' : ''}`, `Delivery: ${note}`, '', 'Copy this caption:', fence(post.caption));
   if (post.first_comment) {
     lines.push('First comment:', fence(post.first_comment));
   }
   lines.push(
     '',
     `Image: ${imageLine(post)}`,
-    `Checklist: open ${post.platform}, post this image with this caption, then reply done.`,
+    `Checklist: open ${platformName(post)}, post this image with this caption, then reply done.`,
     `Reply done once it is up. One nudge in ${nudgeMinutes} minutes if it is not.`,
   );
   return envelope(post, 'reminder', lines.join('\n'), { reply_hint: 'done | skip' });

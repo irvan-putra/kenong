@@ -74,7 +74,8 @@ test('an unapproved draft at its slot posts nothing and becomes a reminder', asy
   assert.equal(env.store.data.approvals[post.approval_id].state, 'expired');
   const reminder = env.transport.sent.at(-1);
   assert.equal(reminder.kind, 'reminder');
-  assert.match(reminder.text, /its slot has passed/);
+  assert.match(reminder.text, /nothing posted/);
+  assert.match(reminder.text, /arrived without an approval/);
   assert.match(reminder.text, /Copy this caption/);
   assert.match(reminder.text, /reply done/);
   assert.equal(env.store.reminders().length, 1);
