@@ -1,21 +1,39 @@
-// The HTTP face of the queue: what a chat adapter, a script or a phone browser
-// talks to. Small on purpose, with the token checked before anything mutates.
+// The HTTP face of the queue: the approval page, the read-only due summary, and
+// the API a script or a chat adapter talks to. The API is token-only; the page
+// has its own key in its path, so the two secrets never share a job.
 
+import { timingSafeEqual } from 'node:crypto';
 import { createServer as createHttpServer } from 'node:http';
-import { readBlob } from './blobs.js';
 import { approveBatch, handleReply } from './approval.js';
+import { readBlob } from './blobs.js';
+import { dueSummary } from './due.js';
 import { ConfigError, KenongError, NotFoundError, ValidationError } from './errors.js';
+import { renderApprovalPage } from './page.js';
 import { createPost } from './post.js';
-import { tick } from './scheduler.js';
 import { summarise } from './render.js';
+import { tick } from './scheduler.js';
 import { nextSlotAfter } from './time.js';
 
 const MAX_BODY_BYTES = 30 * 1024 * 1024;
 
+const PAGE_HEADERS = {
+  'cache-control': 'no-store',
+  'referrer-policy': 'no-referrer',
+  'x-robots-tag': 'noindex, nofollow',
+  'x-content-type-options': 'nosniff',
+  'content-security-policy':
+    "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+};
+
 function sendJson(response, status, payload) {
   const body = JSON.stringify(payload);
-  response.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
+  response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
   response.end(`${body}\n`);
+}
+
+function sendText(response, status, text) {
+  response.writeHead(status, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+  response.end(`${text}\n`);
 }
 
 async function readJson(request) {
@@ -31,8 +49,13 @@ async function readJson(request) {
   if (total === 0) {
     return {};
   }
+  const raw = Buffer.concat(chunks).toString('utf8');
+  const type = String(request.headers['content-type'] ?? '');
+  if (type.includes('application/x-www-form-urlencoded')) {
+    return Object.fromEntries(new URLSearchParams(raw));
+  }
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    return JSON.parse(raw);
   } catch (error) {
     throw new ValidationError(`the request body is not valid JSON: ${error.message}`);
   }
@@ -65,7 +88,28 @@ function replyTextFrom(body) {
   throw new ValidationError('send text, or an action of approve, edit, skip, now, next or done');
 }
 
-export function createKenongServer({ store, config, transport, publisher, token, dataDir, log = () => {} }) {
+// The page posts the same three answers, so it goes through the same gate.
+function pageActionText(body) {
+  if (typeof body.post_id !== 'string' || body.post_id.trim() === '') {
+    throw new ValidationError('an action needs a post_id');
+  }
+  return replyTextFrom(body);
+}
+
+function keyMatches(supplied, expected) {
+  const left = Buffer.from(String(supplied ?? ''));
+  const right = Buffer.from(String(expected ?? ''));
+  if (left.length !== right.length || left.length === 0) {
+    return false;
+  }
+  return timingSafeEqual(left, right);
+}
+
+export function createKenongServer({ store, config, transport, publisher, token, pageKey = null, dataDir, log = () => {} }) {
+  const quietTransport = { name: 'page', send: async () => ({ messageId: null }) };
+  const pagePath = pageKey ? `/approve/${encodeURIComponent(pageKey)}/` : null;
+  const pageUrl = pageKey && config.public_url ? `${config.public_url.replace(/\/+$/, '')}${pagePath}` : null;
+
   const server = createHttpServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? '/', 'http://kenong.local');
@@ -76,7 +120,56 @@ export function createKenongServer({ store, config, transport, publisher, token,
         for (const post of store.posts()) {
           counts[post.state] = (counts[post.state] ?? 0) + 1;
         }
-        sendJson(response, 200, { ok: true, posts: store.posts().length, states: counts });
+        sendJson(response, 200, { ok: true, posts: store.posts().length, states: counts, page: Boolean(pageKey) });
+        return;
+      }
+
+      if (parts[0] === 'approve') {
+        if (!pageKey || !keyMatches(parts[1], pageKey)) {
+          sendText(response, 404, 'not found');
+          return;
+        }
+        const rest = parts.slice(2);
+        if (request.method === 'GET' && rest.length === 0) {
+          if (!url.pathname.endsWith('/')) {
+            response.writeHead(302, { location: pagePath, 'cache-control': 'no-store' });
+            response.end();
+            return;
+          }
+          const html = await renderApprovalPage({ store, config, pageKey, dataDir, now: new Date() });
+          response.writeHead(200, { ...PAGE_HEADERS, 'content-type': 'text/html; charset=utf-8' });
+          response.end(html);
+          return;
+        }
+        if (request.method === 'GET' && rest[0] === 'image' && rest[1] && rest.length === 2) {
+          const bytes = await readBlob(`${dataDir}/blobs`, rest[1]);
+          response.writeHead(200, {
+            'content-type': rest[1].endsWith('.png') ? 'image/png' : 'image/jpeg',
+            'content-length': bytes.length,
+            'cache-control': 'private, max-age=600',
+            'x-content-type-options': 'nosniff',
+          });
+          response.end(bytes);
+          return;
+        }
+        if (request.method === 'POST' && rest[0] === 'action' && rest.length === 1) {
+          const body = await readJson(request);
+          const text = pageActionText(body);
+          const result = await store.mutate(() =>
+            handleReply({
+              store,
+              config,
+              transport: quietTransport,
+              publisher,
+              postId: body.post_id,
+              text,
+              now: new Date(),
+            }),
+          );
+          sendJson(response, 200, { ok: true, action: result.action, state: result.post.state });
+          return;
+        }
+        sendText(response, 404, 'not found');
         return;
       }
 
@@ -86,6 +179,11 @@ export function createKenongServer({ store, config, transport, publisher, token,
           sendJson(response, 401, { error: 'unauthorized' });
           return;
         }
+      }
+
+      if (request.method === 'GET' && url.pathname === '/api/due') {
+        sendJson(response, 200, dueSummary({ store, config, pagePath, pageUrl, now: new Date() }));
+        return;
       }
 
       if (request.method === 'GET' && url.pathname === '/api/slots') {
@@ -134,7 +232,7 @@ export function createKenongServer({ store, config, transport, publisher, token,
         if (!Array.isArray(body.ids) || body.ids.length === 0) {
           throw new ValidationError('send ids, a list of post ids to approve');
         }
-        const result = await store.mutate(() => approveBatch({ store, config, ids: body.ids, now: new Date() }));
+        const result = await store.mutate(() => approveBatch({ store, ids: body.ids, now: new Date() }));
         sendJson(response, 200, result);
         return;
       }
@@ -179,8 +277,14 @@ export function createKenongServer({ store, config, transport, publisher, token,
   return server;
 }
 
-export function assertServerReady({ token, allowInsecure = false }) {
+export function assertServerReady({ token, allowInsecure = false, pageKey = null, pageDisabled = false }) {
   if (!token && !allowInsecure) {
     throw new KenongError('refusing to start without a token: set KENONG_TOKEN, or pass --insecure for a local run on your own machine');
+  }
+  if (!pageKey && !pageDisabled) {
+    throw new KenongError('refusing to start without KENONG_PAGE_KEY: the approval page needs its own key, or pass --no-page to run the API only');
+  }
+  if (pageKey && String(pageKey).length < 24) {
+    throw new KenongError('KENONG_PAGE_KEY has to be at least 24 characters, because it travels in the page URL');
   }
 }
