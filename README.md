@@ -191,13 +191,13 @@ The tests that matter most are behavioural: an unapproved draft at its slot post
 
 ## Roadmap
 
-- Connect the first account: set its `publisher`, add the credential, and publish one post through the real platform to see the adapter work end to end. Instagram and Telegram are the two shortest setups.
-- Video in the queue, so the YouTube adapter has something to send.
-- A token refresher for the Instagram long-lived token, which lasts 60 days and is the thing most likely to lapse.
-- Per-platform image checks on the approval page: format, size and aspect for the account the post is for, so a wrong crop is caught before it goes out.
-- A catch-up window for platform posts that came due while the process was down, so a missed slot becomes a reminder rather than a silent hole.
-- A chat adapter for the approvals, if the page turns out to be one tap too many on a busy day. The transport seam is still there.
-- Per-account posting windows, and more than one person approving.
+- Connect the first account: set its `publisher`, add the credential, and publish one post through the real platform to see the adapter work end to end. Instagram and Telegram are the two shortest setups. Tracked as issue #1.
+- Video in the queue, so the YouTube adapter has something to send. Tracked as issue #2.
+- A token refresher for the Instagram long-lived token, which lasts 60 days and is the thing most likely to lapse. Tracked as issue #3.
+- Per-platform image checks on the approval page: format, size and aspect for the account the post is for, so a wrong crop is caught before it goes out. Tracked as issue #4.
+- A catch-up window for platform posts that came due while the process was down, so a missed slot becomes a reminder rather than a silent hole. Tracked as issue #5.
+- A chat adapter for the approvals, if the page turns out to be one tap too many on a busy day. The transport seam is still there. Tracked as issue #6.
+- Per-account posting windows, and more than one person approving. Tracked as issue #7.
 
 X is not on the roadmap. It charges per post and Kenong will not bill per post.
 
