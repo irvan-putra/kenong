@@ -22,16 +22,6 @@ Four states are visible in one queue: `drafted`, `awaiting_approval`, `approved`
 
 Pre-approving a batch is the same approval applied to several posts at once, for when you will be away: `kenong approve-batch <id> <id> <id>`.
 
-## What this version does not do
-
-Nothing is connected to a platform yet. The adapters for Instagram, Telegram, LinkedIn and YouTube are written and tested against recorded responses, but no app was created on any platform, no token exists, and no post has been published: until you set an account's `publisher` and its credential, that account is a reminder you post by hand.
-
-X is not an adapter and will not become one: it charges per post, so it stays reminder-only and the config refuses to name it.
-
-Kenong does not send notifications. The approval page is where the queue lives and a read-only endpoint says what is due; the nudge that reaches you is somebody else's job, deliberately.
-
-Also not here yet: analytics, comment replies, per-platform image checks (size, aspect, format per account), more than one person, and any catch-up window for a slot that came due while the process was down.
-
 ## The approval page
 
 The page is the approval channel. It is one HTML document built from the queue at request time, with no external assets and no login.
@@ -201,6 +191,17 @@ The tests that matter most are behavioural: an unapproved draft at its slot post
 
 X is not on the roadmap. It charges per post and Kenong will not bill per post.
 
+
+### What this version does not do
+
+
+Nothing is connected to a platform yet. The adapters for Instagram, Telegram, LinkedIn and YouTube are written and tested against recorded responses, but no app was created on any platform, no token exists, and no post has been published: until you set an account's `publisher` and its credential, that account is a reminder you post by hand.
+
+X is not an adapter and will not become one: it charges per post, so it stays reminder-only and the config refuses to name it.
+
+Kenong does not send notifications. The approval page is where the queue lives and a read-only endpoint says what is due; the nudge that reaches you is somebody else's job, deliberately.
+
+Also not here yet: analytics, comment replies, per-platform image checks (size, aspect, format per account), more than one person, and any catch-up window for a slot that came due while the process was down.
 The reasoning behind each design choice, with the platform facts and the date they were read, is on the review page: <https://vanipy.com/kaji/kenong/>.
 
 ## License
