@@ -2,9 +2,9 @@
 
 A posting queue with an approval gate: a post goes out only after you approve it, and a slot you never approve turns into a reminder instead of a post.
 
-The roadmap is the [Roadmap](#roadmap): one line per item, each pointing at its issue.
-
 Kenong is the gamelan instrument that keeps time and marks where each section begins, which is the job here.
+
+The roadmap is the [Roadmap](#roadmap): one line per item, each pointing at its issue.
 
 ## What it is
 
