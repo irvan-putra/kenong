@@ -1,0 +1,73 @@
+name: Code checks
+
+# The same list `npm run check` runs, read from tools/check_groups.json, split into one job per
+# group so the wall clock is the slowest group rather than the sum. The last job fails if any group
+# failed or was cancelled.
+#
+# Every tool comes from package.json at the versions package-lock.json pins, installed with
+# `npm ci`, so this job runs the same eslint, prettier, typescript, jscpd, c8 and axe-core as a
+# fresh clone on a laptop. Chrome is already on the runner, and the accessibility check uses it.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  js:
+    name: JavaScript
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
+      - name: Install the pinned Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dev tools
+        run: npm ci
+      - name: Lint, format, types, duplication, mutation, coverage
+        run: npm run check:js
+
+  page:
+    name: Pages
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
+      - name: Install the pinned Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dev tools
+        run: npm ci
+      - name: Build the page, then titles, size, links, accessibility
+        run: npm run check:page
+
+  checks:
+    name: Every group
+    needs: [js, page]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every group passed
+        run: |
+          set -eu
+          failed=0
+          for pair in "js=${{ needs.js.result }}" "page=${{ needs.page.result }}"; do
+            echo "$pair"
+            case "${pair#*=}" in
+              success) ;;
+              *) failed=1 ;;
+            esac
+          done
+          if [ "$failed" = "1" ]; then
+            echo "::error::a group did not pass"
+            exit 1
+          fi
+          echo "every group passed"
