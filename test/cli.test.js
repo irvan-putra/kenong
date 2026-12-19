@@ -220,8 +220,11 @@ test('serve starts, prints the page path, and stops on a signal', async () => {
   try {
     const started = await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('serve did not start: ' + out)), 10000);
+      // The banner is two lines, the address and then the approval page. Resolving on the first
+      // raced the second and failed about one run in three.
+      const ready = () => out.includes('kenong listening on') && out.includes('approval page:');
       const check = () => {
-        if (out.includes('kenong listening on')) {
+        if (ready()) {
           clearTimeout(timer);
           child.stdout.off('data', check);
           resolve(out);

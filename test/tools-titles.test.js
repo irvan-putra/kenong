@@ -47,5 +47,7 @@ test('titles reads its directory from the argument, and from the built page when
   const dir = await mkdtemp(join(tmpdir(), 'kenong-titles-'));
   await writeFile(join(dir, 'good.html'), '<title>good</title>');
   assert.equal(main([dir], {}), 0);
-  assert.equal(main([], {}), 0);
+  // The built page is a build artifact: naming it keeps this test off the build order.
+  assert.equal(main([], { defaultDir: dir }), 0);
+  assert.equal(main([], { defaultDir: join(dir, 'missing') }), 1);
 });

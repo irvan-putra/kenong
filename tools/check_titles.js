@@ -42,7 +42,9 @@ export function missingTitles(dir) {
  * @returns {number} 0 when every page has a title
  */
 export function main(argv = [], opts = {}) {
-  const dir = opts.dir ?? argv[0] ?? join(ROOT, '.tools', 'page');
+  // The built page is the default directory; it can be named outright so a test does not depend
+  // on `npm run build:page` having run first.
+  const dir = opts.dir ?? argv[0] ?? opts.defaultDir ?? join(ROOT, '.tools', 'page');
   const pages = pagesUnder(dir);
   if (pages.length === 0) {
     console.log('titles: no page to check in ' + dir + ', build it first (npm run build:page)');
