@@ -13,14 +13,29 @@
   "scripts": {
     "start": "node bin/kenong.js serve",
     "test": "node --test test/*.test.js",
-    "coverage": "node --test --experimental-test-coverage test/*.test.js",
-    "check": "node --check src/*.js src/*/*.js bin/kenong.js test/*.js",
+    "coverage": "c8 node --test test/*.test.js",
     "lint": "eslint .",
     "format": "prettier --check .",
-    "format:write": "prettier --write ."
+    "format:write": "prettier --write .",
+    "types": "tsc -p tsconfig.json",
+    "duplication": "jscpd src bin tools",
+    "mutation": "node tools/mutation_check.js",
+    "build": "node tools/build_page.js",
+    "titles": "node tools/check_titles.js",
+    "size": "node tools/size_budget.js",
+    "links": "node tools/check_links.js",
+    "a11y": "node tools/a11y_check.js",
+    "check:js": "node tools/run_group.js js",
+    "check:page": "node tools/run_group.js page",
+    "check": "node tools/run_group.js all"
   },
   "devDependencies": {
+    "@types/node": "26.6.12",
+    "axe-core": "4.14.1",
+    "c8": "12.0.0",
     "eslint": "10.17.0",
-    "prettier": "3.10.2"
+    "jscpd": "5.4.4",
+    "prettier": "3.10.2",
+    "typescript": "7.1.2"
   }
 }

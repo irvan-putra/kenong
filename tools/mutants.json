@@ -1,0 +1,54 @@
+{
+  "note": "The faults the mutation check plants, one at a time. Each names the file, the exact text to replace, what to replace it with, the tests that should notice (a --test-name-pattern over test/*.test.js), and why the fault is worth planting: a fault nobody would notice is a line whose tests are decoration.",
+  "mutants": [
+    {
+      "file": "src/queue.js",
+      "find": "if (!canTransition(post.state, to)) {",
+      "replace": "if (false) {",
+      "group": "a post cannot skip the gate",
+      "why": "without the check every state would reach every other one, which is the gate being gone"
+    },
+    {
+      "file": "src/post.js",
+      "find": "if (normalised.length > limit) {",
+      "replace": "if (normalised.length > limit * 2) {",
+      "group": "a caption over the limit is refused",
+      "why": "a doubled limit is a caption the platform will refuse at the slot instead of at the draft"
+    },
+    {
+      "file": "src/blobs.js",
+      "find": "if (bytes.length > MAX_IMAGE_BYTES) {",
+      "replace": "if (false) {",
+      "group": "an image over the size limit is refused",
+      "why": "an image over the limit is stored whole and fails at the platform, far from the draft that caused it"
+    },
+    {
+      "file": "src/scheduler.js",
+      "find": "transition(post, 'missed', { reason: 'its slot passed without an approval', now });",
+      "replace": "transition(post, 'skipped', { reason: 'its slot passed without an approval', now });",
+      "group": "an unapproved draft at its slot posts nothing",
+      "why": "a slot that was never approved must become a reminder, not vanish as a skip"
+    },
+    {
+      "file": "tools/size_budget.js",
+      "find": "if (used > allowed) {",
+      "replace": "if (used > allowed * 2) {",
+      "group": "size budget fails a page over its total",
+      "why": "doubling the budget before complaining is how a page quietly grows"
+    },
+    {
+      "file": "tools/check_links.js",
+      "find": "if (checked === 0) {",
+      "replace": "if (false) {",
+      "group": "links fails a run that checked nothing",
+      "why": "a link check that checks nothing and exits zero is the failure this rule exists to stop"
+    },
+    {
+      "file": "tools/mutation_check.js",
+      "find": "if (source.indexOf(m.find, first + 1) !== -1) {",
+      "replace": "if (false) {",
+      "group": "mutation check refuses an entry whose text appears twice",
+      "why": "an ambiguous entry would plant its fault in whichever copy came first"
+    }
+  ]
+}

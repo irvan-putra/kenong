@@ -1,0 +1,18 @@
+{
+  "headroom_pct": 15,
+  "warn_pct": 90,
+  "pages": {
+    "index.html": {
+      "total": {
+        "raw": 9925,
+        "gzip": 2908
+      },
+      "files": {
+        "index.html": {
+          "raw": 8630,
+          "gzip": 2528
+        }
+      }
+    }
+  }
+}
