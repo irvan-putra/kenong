@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { handleReply, sendApproval } from '../src/approval.js';
 import { createPost } from '../src/post.js';
 import { startLoop, submitAt, tick } from '../src/scheduler.js';
+import { toWibStamp } from '../src/time.js';
 import { makeEnv } from './helpers.js';
 
 // The clock starts at 10:00 WIB on Saturday 12 December 2026 and only moves when
@@ -283,4 +284,20 @@ test('the loop reports a failed tick instead of crashing', async () => {
   await loop.run();
   loop.stop();
   assert.ok(lines.some((line) => line.includes('tick failed: down')));
+});
+
+test('the loop says when it will next run, and stops when asked', async () => {
+  const env = await makeEnv();
+  const loop = startLoop({ store: env.store, config: env.config, transport: env.transport, publisher: env.publisher, intervalMinutes: 5, now: env.clock.now });
+  assert.equal(loop.nextRunAt().toISOString(), '2026-12-12T03:05:00.000Z');
+  loop.stop();
+});
+
+test('the loop runs with the defaults it ships when nothing is handed in', async () => {
+  const env = await makeEnv({ start: new Date(Date.now() - 120 * 60000).toISOString() });
+  await drafted(env, toWibStamp(new Date(Date.now() + 30 * 60000)));
+  const loop = startLoop({ store: env.store, config: env.config, transport: env.transport, publisher: env.publisher });
+  await loop.run();
+  assert.ok(loop.nextRunAt() instanceof Date);
+  loop.stop();
 });

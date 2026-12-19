@@ -79,3 +79,64 @@ test('createTransport picks the configured kind and refuses the rest', () => {
   );
   assert.throws(() => createTransport({ transport: { kind: 'carrier-pigeon' } }), /is not one of console, http/);
 });
+
+test('the http transport sends nulls for what a message does not carry', async () => {
+  const calls = [];
+  const config = testConfig({ transport: { kind: 'http', url: 'https://chat.example/hook' } });
+  const transport = createHttpTransport(config, {
+    fetchImpl: async (url, options) => {
+      calls.push(options);
+      return { ok: true, json: async () => ({}) };
+    },
+    token: '',
+  });
+  await transport.send({ kind: 'reminder', post_id: 'post-2', text: 'plain' });
+  const body = JSON.parse(calls[0].body);
+  assert.equal(body.caption, null);
+  assert.equal(body.reply_hint, null);
+  assert.equal(body.image, null);
+  assert.equal(calls[0].headers.authorization, undefined);
+});
+
+test('a transport config with no kind at all is the console', () => {
+  assert.equal(createTransport({}).name, 'console');
+});
+
+function captureStdout() {
+  const written = [];
+  const original = process.stdout.write;
+  process.stdout.write = (chunk) => {
+    written.push(String(chunk));
+    return true;
+  };
+  return { written, restore: () => (process.stdout.write = original) };
+}
+
+test('the console transport writes to stdout when nothing else is given', async () => {
+  const capture = captureStdout();
+  try {
+    await createConsoleTransport().send({ kind: 'approval', post_id: 'post-3', text: 'hello' });
+  } finally {
+    capture.restore();
+  }
+  const written = capture.written;
+  assert.match(written.join(''), /approval · post-3 · console-1/);
+  assert.match(written.join(''), /hello/);
+});
+
+test('a config with no transport at all cannot make an http transport', () => {
+  assert.throws(() => createHttpTransport({}), /needs transport.url/);
+});
+
+test('an image with no path still gets a blob url that says so', async () => {
+  const calls = [];
+  const config = testConfig({ transport: { kind: 'http', url: 'https://chat.example/hook' } });
+  const transport = createHttpTransport(config, {
+    fetchImpl: async (url, options) => {
+      calls.push(options);
+      return { ok: true, json: async () => ({}) };
+    },
+  });
+  await transport.send({ kind: 'reminder', post_id: 'post-4', text: 'plain', image: { sha256: 'abc' } });
+  assert.equal(JSON.parse(calls[0].body).image.blob_url, '/api/blobs/');
+});

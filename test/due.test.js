@@ -1,3 +1,4 @@
+import { transition } from '../src/queue.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { handleReply, sendApproval } from '../src/approval.js';
@@ -112,4 +113,34 @@ test('skipped posts are not something to nudge about', async () => {
   });
   const summary = dueSummary({ store: env.store, config: env.config, now: env.clock.now() });
   assert.equal(summary.count, 0);
+});
+
+test('a post approved after its slot is named as waiting for now or next', async () => {
+  const env = await makeEnv({ start: '2026-12-12T11:00:00.000Z' });
+  const post = await draft(env, 'Approved late.', '2026-12-12T19:30');
+  transition(post, 'approved', { reason: 'approved', now: env.clock.now() });
+  transition(post, 'late_choice', { reason: 'approved after its slot', now: env.clock.now() });
+  const summary = dueSummary({ store: env.store, config: env.config, now: env.clock.now() });
+  assert.equal(summary.count, 1);
+  assert.equal(summary.needs_attention[0].kind, 'late_choice_waiting');
+});
+
+test('a post whose approval never recorded a send falls back to its own last move', async () => {
+  const env = await makeEnv({ start: '2026-12-12T11:00:00.000Z' });
+  const post = await draft(env, 'Waiting without a sent_at.', '2026-12-12T19:30');
+  post.state = 'awaiting_approval';
+  post.approval_id = 'approval-without-a-send';
+  env.store.data.approvals['approval-without-a-send'] = { id: 'approval-without-a-send', post_id: post.id, state: 'pending' };
+  const summary = dueSummary({ store: env.store, config: env.config, now: env.clock.now() });
+  assert.equal(summary.count, 1);
+  assert.equal(summary.needs_attention[0].waiting_since, post.history.at(-1).at);
+});
+
+test('a post with no history at all falls back to when it was last updated', async () => {
+  const env = await makeEnv({ start: '2026-12-12T11:00:00.000Z' });
+  const post = await draft(env, 'No history.', '2026-12-12T19:30');
+  post.state = 'awaiting_approval';
+  post.history = [];
+  const summary = dueSummary({ store: env.store, config: env.config, now: env.clock.now() });
+  assert.equal(summary.needs_attention[0].waiting_since, post.updated_at);
 });

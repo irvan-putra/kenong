@@ -56,3 +56,12 @@ test('moving a post to the state it is already in changes nothing', () => {
   transition(draft, 'drafted', { reason: 'noop', now });
   assert.equal(draft.history.length, 0);
 });
+
+test('a state nobody knows has no moves at all', () => {
+  assert.equal(canTransition('limbo', 'posted'), false);
+});
+
+test('a finished post is posted or skipped, and nothing else is finished', () => {
+  assert.equal(isFinished({ state: 'skipped' }), true);
+  assert.equal(isFinished({ state: 'approved' }), false);
+});

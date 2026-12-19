@@ -1,3 +1,4 @@
+import { actionsFor, stateLabel } from '../src/page.js';
 import assert from 'node:assert/strict';
 import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -158,4 +159,37 @@ test('approved posts and finished posts are listed without actions', async () =>
   assert.match(html, /Recent/);
   assert.match(html, /skipped · <strong>buildclub\.indo<\/strong>/);
   assert.match(html, /Dropped on purpose\./);
+});
+
+test('each state has the label the page shows for it', () => {
+  assert.equal(stateLabel({ state: 'approved' }).text, 'approved');
+  assert.equal(stateLabel({ state: 'skipped' }).text, 'skipped');
+  assert.equal(stateLabel({ state: 'drafted' }).text, 'drafted');
+  assert.equal(stateLabel({ state: 'posted', confirmed_at: '2026-12-12T12:30:00.000Z' }).text, 'posted');
+});
+
+test('a state the page has no answers for gets no buttons', () => {
+  assert.deepEqual(actionsFor({ state: 'drafted' }), []);
+});
+
+test('a card without an account note, and one with a first comment, print what there is', async () => {
+  const env = await setup();
+  const post = await createPost(
+    env.store,
+    env.config,
+    { account: 'buildclub.indo', caption: 'A caption.', first_comment: 'The link goes here.', scheduled_at: '2026-12-12T19:30', image_path: env.imagePath },
+    { now: env.clock.now(), dataDir: env.dataDir },
+  );
+  await sendApproval({ store: env.store, config: env.config, transport: env.transport, post, now: env.clock.now() });
+  const withComment = await render(env);
+  assert.match(withComment, /First comment:/);
+  assert.match(withComment, /The link goes here\./);
+  const withoutNote = await renderApprovalPage({
+    store: env.store,
+    config: { ...env.config, accounts: [{ id: 'buildclub.indo', platform: 'instagram' }] },
+    pageKey: PAGE_KEY,
+    dataDir: env.dataDir,
+    now: env.clock.now(),
+  });
+  assert.doesNotMatch(withoutNote, /<span class="muted">·/);
 });

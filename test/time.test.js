@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addMinutes, formatWib, minutesBetween, nextSlotAfter, parseWib, toWibStamp, wibParts } from '../src/time.js';
+import { addDays, addMinutes, formatWib, minutesBetween, nextSlotAfter, parseWib, toWibStamp, wibParts } from '../src/time.js';
 
 test('parseWib reads Jakarta wall-clock time and stores it as UTC', () => {
   assert.equal(parseWib('2026-12-20T13:00').toISOString(), '2026-12-20T06:00:00.000Z');
@@ -44,4 +44,8 @@ test('nextSlotAfter finds the next slot, never the current minute', () => {
 test('addMinutes and minutesBetween agree', () => {
   const start = parseWib('2026-12-20T13:00');
   assert.equal(minutesBetween(start, addMinutes(start, 90)), 90);
+});
+
+test('a date can be moved by whole Jakarta days', () => {
+  assert.equal(addDays(new Date('2026-12-12T03:00:00.000Z'), 2).toISOString(), '2026-12-14T03:00:00.000Z');
 });

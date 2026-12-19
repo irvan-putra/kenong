@@ -99,3 +99,8 @@ test('a one line summary is readable in a terminal', () => {
   assert.match(line, /^post-1 awaiting_approval/);
   assert.match(line, /buildclub\.indo 2026-12-20 19:30 First line second line/);
 });
+
+test('a post with no platform still gets a checklist that reads', () => {
+  const message = reminderMessage({ ...post, platform: undefined }, { config });
+  assert.match(message.text, /Checklist: open , post this image/);
+});

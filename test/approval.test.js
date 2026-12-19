@@ -1,3 +1,5 @@
+import { approvePost } from '../src/approval.js';
+import { transition } from '../src/queue.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { approveBatch, handleReply, parseReply, sendApproval } from '../src/approval.js';
@@ -227,4 +229,51 @@ test('replying about an unknown post is an error, not a silent no-op', async () 
       }),
     /no post with id/,
   );
+});
+
+test('an approval on a post that is already approved is ignored', async () => {
+  const env = await makeEnv();
+  const post = await drafted(env);
+  transition(post, 'approved', { reason: 'approved by reply', now: env.clock.now() });
+  const result = await handleReply({ store: env.store, config: env.config, transport: env.transport, publisher: env.publisher, postId: post.id, text: 'approve', now: env.clock.now() });
+  assert.equal(result.action, 'ignored');
+  assert.equal(post.state, 'approved');
+});
+
+test('a batch explains a post it will not approve because it is already approved', async () => {
+  const env = await makeEnv();
+  const post = await drafted(env);
+  transition(post, 'approved', { reason: 'approved by reply', now: env.clock.now() });
+  const result = await approveBatch({ store: env.store, ids: [post.id], now: env.clock.now() });
+  assert.deepEqual(result.approved, []);
+  assert.deepEqual(result.skipped, [{ id: post.id, reason: 'it is approved' }]);
+});
+
+test('an edit on a post that is already approved is ignored', async () => {
+  const env = await makeEnv();
+  const post = await drafted(env);
+  transition(post, 'approved', { reason: 'approved by reply', now: env.clock.now() });
+  const result = await handleReply({ store: env.store, config: env.config, transport: env.transport, publisher: env.publisher, postId: post.id, text: 'edit: a new caption', now: env.clock.now() });
+  assert.equal(result.action, 'ignored');
+  assert.notEqual(post.caption, 'a new caption');
+});
+
+test('an approval that comes late is recorded as late, on the approval and in the history', async () => {
+  const env = await makeEnv();
+  const post = await drafted(env);
+  await sendApproval({ store: env.store, config: env.config, transport: env.transport, post, now: env.clock.now() });
+  approvePost({ store: env.store, post, now: env.clock.now(), late: true });
+  const approval = env.store.data.approvals[post.approval_id];
+  assert.equal(approval.state, 'approved_late');
+  assert.equal(post.history.at(-1).reason, 'approved after its slot');
+  assert.ok(env.store.eventsFor(post.id).some((event) => event.type === 'approved_late'));
+});
+
+test('a reply that is not text is recorded as unrecognised, not as a caption', async () => {
+  const env = await makeEnv();
+  const post = await drafted(env);
+  const result = await handleReply({ store: env.store, config: env.config, transport: env.transport, publisher: env.publisher, postId: post.id, text: null, now: env.clock.now() });
+  assert.equal(result.action, 'unknown');
+  const recorded = env.store.eventsFor(post.id).find((event) => event.type === 'reply_unrecognised');
+  assert.equal(recorded.detail.characters, 0);
 });

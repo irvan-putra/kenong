@@ -340,3 +340,45 @@ test('Telegram answering ok false without a code is still a request failure', as
   const adapter = createTelegramPublisher({ env, fetchImpl: mockFetch([{ body: { ok: false } }]), dataDir: environment.dataDir });
   await assert.rejects(() => adapter.publish({ post: thePost, config: config(), dataDir: environment.dataDir }), /answered without a message/);
 });
+
+test('a YouTube title comes from the first line that says something', async () => {
+  const env = await makeEnv();
+  const post = await createPost(
+    env.store,
+    env.config,
+    { account: 'buildclub.indo', caption: '\n   \nThe real first line\nsecond', scheduled_at: '2026-12-12T19:30', image_path: env.imagePath },
+    { now: env.clock.now(), dataDir: env.dataDir },
+  );
+  const fetchImpl = mockFetch([{ body: null, headers: { location: 'https://upload.youtube.example/session/3' } }, { body: FIXTURES.youTubeVideo }]);
+  const publisher = createYouTubePublisher({ env: { KENONG_YOUTUBE_TOKEN: 'token' }, fetchImpl, dataDir: env.dataDir });
+  await publisher.publish({ post, config: env.config });
+  assert.match(fetchImpl.calls[0].options.body, /The real first line/);
+});
+
+test('an error answer with no response and no message still classifies', () => {
+  const error = errorForResponse('telegram', undefined, { error: { errors: [{ reason: 'quotaExceeded' }] } });
+  assert.equal(error.platform, 'telegram');
+  assert.equal(error.code, 'quotaExceeded');
+  assert.equal(error.status, 0);
+});
+
+test('an Instagram container that ends in ERROR without a message still says which code it was', async () => {
+  const { environment, post: thePost } = await post();
+  const fetchImpl = mockFetch([{ body: FIXTURES.instagramContainer }, { body: { status_code: 'ERROR' } }]);
+  const adapter = createInstagramPublisher({ env, fetchImpl, sleep: async () => {} });
+  await assert.rejects(() => adapter.publish({ post: thePost, config: config(), dataDir: environment.dataDir }), /ended as ERROR$/);
+});
+
+test('a container still processing is waited for, with the real sleep and a short interval', async () => {
+  const { environment, post: thePost } = await post();
+  const fetchImpl = mockFetch([{ body: FIXTURES.instagramContainer }, { body: { status_code: 'IN_PROGRESS' } }, { body: FIXTURES.instagramFinished }, { body: FIXTURES.instagramPublished }]);
+  const adapter = createInstagramPublisher({ env, fetchImpl, pollIntervalMs: 1 });
+  const outcome = await adapter.publish({ post: thePost, config: config(), dataDir: environment.dataDir });
+  assert.equal(outcome.platform_post_id, '17912345678901234');
+});
+
+test('an error answer whose list of reasons is empty still classifies', () => {
+  const error = errorForResponse('x', { status: 403, headers: { get: () => null } }, { error: { errors: [] } });
+  assert.equal(error.name, 'PlatformScopeError');
+  assert.equal(error.code, null);
+});

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -81,4 +81,13 @@ test('the event log keeps the newest changes when it gets long', async () => {
 test('looking up an unknown post says so', async () => {
   const store = await Store.open(await tempFile());
   assert.throws(() => store.getPost('post-missing'), /no post with id/);
+});
+
+test('a queue file that cannot be read says why', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'kenong-store-'));
+  const file = join(dir, 'state.json');
+  await writeFile(file, '{}');
+  await chmod(file, 0o000);
+  await assert.rejects(() => Store.open(file), /cannot read the queue file/);
+  await chmod(file, 0o600);
 });

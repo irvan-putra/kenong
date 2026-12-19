@@ -1,3 +1,4 @@
+import { deliver } from '../src/publish.js';
 // What the queue does when a platform says no: retry what can be retried, and
 // fall back to a reminder for the rest, with the reason kept in the history.
 
@@ -169,4 +170,73 @@ test('a publisher refuses to start when an account asks for a platform without i
     accounts: [{ id: 'buildclub.indo', platform: 'instagram', publisher: 'instagram' }],
   };
   assert.throws(() => createPublisher(config, { env: {}, dataDir: '/tmp' }), /KENONG_INSTAGRAM_TOKEN/);
+});
+
+test('an account the config does not have is named when its publisher is asked for', () => {
+  const config = { accounts: [{ id: 'buildclub.indo', platform: 'instagram' }] };
+  const publisher = createPublisher(config, { env: ENV, fetchImpl: async () => ({ ok: true }) });
+  assert.equal(publisher.publisherFor('buildclub.indo'), 'reminder');
+  assert.throws(() => publisher.publisherFor('nobody'), /no account called "nobody"/);
+});
+
+test('a publisher name Kenong does not have is refused when the publisher is built', () => {
+  assert.throws(
+    () => createPublisher({ accounts: [{ id: 'buildclub.indo', platform: 'instagram', publisher: 'mastodon' }] }, { env: ENV, fetchImpl: async () => ({ ok: true }) }),
+    /asks for publisher "mastodon", which Kenong does not have/,
+  );
+});
+
+test('a post whose account now wants an adapter this process did not build says so', async () => {
+  const env = await makeEnv({ overrides: { public_url: 'https://kenong.example' } });
+  const post = await createPost(
+    env.store,
+    env.config,
+    { account: 'buildclub.indo', caption: 'A caption.', scheduled_at: '2026-12-12T19:30', image_path: env.imagePath },
+    { now: env.clock.now(), dataDir: env.dataDir },
+  );
+  const liveConfig = { ...env.config, accounts: [{ id: 'buildclub.indo', platform: 'instagram', publisher: 'instagram' }] };
+  await assert.rejects(() => env.publisher.publish({ post, transport: env.transport, config: liveConfig, now: env.clock.now() }), /no adapter is loaded for instagram/);
+});
+
+test('an error that is not a platform failure is raised, not turned into a reminder', async () => {
+  const env = await makeEnv();
+  const post = await createPost(
+    env.store,
+    env.config,
+    { account: 'buildclub.indo', caption: 'A caption.', scheduled_at: '2026-12-12T19:30', image_path: env.imagePath },
+    { now: env.clock.now(), dataDir: env.dataDir },
+  );
+  const broken = {
+    publish: async () => {
+      throw new Error('a bug in the publisher');
+    },
+  };
+  await assert.rejects(() => deliver({ store: env.store, config: env.config, transport: env.transport, publisher: broken, post, now: env.clock.now() }), /a bug in the publisher/);
+  assert.equal(post.state, 'drafted');
+});
+
+test('two accounts on the same publisher share one adapter', () => {
+  const config = {
+    accounts: [
+      { id: 'one', platform: 'instagram', publisher: 'instagram' },
+      { id: 'two', platform: 'instagram', publisher: 'instagram' },
+    ],
+  };
+  const publisher = createPublisher(config, { env: ENV, fetchImpl: async () => ({ ok: true }) });
+  assert.deepEqual(publisher.adapters, ['instagram']);
+});
+
+test('a config with no retry limit of its own gets the default', async () => {
+  const env = await makeEnv({ overrides: { public_url: 'https://kenong.example', accounts: [{ id: 'buildclub.indo', platform: 'instagram', publisher: 'instagram' }] } });
+  const post = await createPost(
+    env.store,
+    env.config,
+    { account: 'buildclub.indo', caption: 'A caption.', scheduled_at: '2026-12-12T19:30', image_path: env.imagePath },
+    { now: env.clock.now(), dataDir: env.dataDir },
+  );
+  const fetchImpl = mockFetch([{ status: 429, body: { error: { message: 'slow down' } } }]);
+  const publisher = createPublisher({ ...env.config, platform_retry_limit: undefined }, { env: ENV, fetchImpl, dataDir: env.dataDir });
+  const outcome = await deliver({ store: env.store, config: { ...env.config, platform_retry_limit: undefined }, transport: env.transport, publisher, post, now: env.clock.now() });
+  assert.equal(outcome.deferred, true);
+  assert.equal(post.platform_attempts, 1);
 });

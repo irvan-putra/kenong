@@ -74,3 +74,9 @@ test('an account can set its own caption limit', async () => {
   });
   await assert.rejects(() => createPost(env.store, env.config, draft({ image_path: env.imagePath }), { now: env.clock.now(), dataDir: env.dataDir }), /over the 10 this account allows/);
 });
+
+test('a caption that is not text, or carries a null byte, is refused', async () => {
+  const env = await makeEnv();
+  await assert.rejects(() => createPost(env.store, env.config, draft({ caption: 42, image_path: env.imagePath }), { now: env.clock.now(), dataDir: env.dataDir }), /the caption has to be text/);
+  await assert.rejects(() => createPost(env.store, env.config, draft({ caption: 'a\u0000b', image_path: env.imagePath }), { now: env.clock.now(), dataDir: env.dataDir }), /contains a null byte/);
+});

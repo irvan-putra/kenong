@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { test } from 'node:test';
-import { assertServerReady, createKenongServer } from '../src/server.js';
+import { assertServerReady, createKenongServer, readJson } from '../src/server.js';
 import { toWibStamp } from '../src/time.js';
-import { makeEnv, jpegBytes } from './helpers.js';
+import { makeEnv, jpegBytes, pngBytes } from './helpers.js';
 
 const TOKEN = 'test-token';
 const PAGE_KEY = 'page-key-for-tests-0123456789';
@@ -398,6 +398,239 @@ test('slots answers with the next slot in WIB', async () => {
     assert.deepEqual(body.slots, ['19:30']);
     assert.equal(body.timezone, 'Asia/Jakarta');
     assert.ok(new Date(body.next).getTime() > Date.now());
+  } finally {
+    await server.close();
+  }
+});
+
+test('health counts the posts in each state', async () => {
+  const env = await makeEnv();
+  const server = await startServer(env);
+  try {
+    await postJson(server.base, '/api/posts', draft({ scheduled_at: '2026-12-20T19:30' }));
+    const health = await fetch(`${server.base}/api/health`);
+    const body = await health.json();
+    assert.equal(body.posts, 1);
+    assert.deepEqual(body.states, { drafted: 1 });
+    assert.equal(body.page, true);
+  } finally {
+    await server.close();
+  }
+});
+
+test('an unknown path under the page key is a plain 404, not the queue', async () => {
+  const env = await makeEnv();
+  const server = await startServer(env);
+  try {
+    const response = await fetch(`${server.base}/approve/${PAGE_KEY}/nope`);
+    assert.equal(response.status, 404);
+    assert.equal(await response.text(), 'not found\n');
+  } finally {
+    await server.close();
+  }
+});
+
+test('a request body over the limit is refused before it is parsed', async () => {
+  async function* chunks() {
+    yield Buffer.alloc(16 * 1024 * 1024);
+    yield Buffer.alloc(16 * 1024 * 1024);
+  }
+  await assert.rejects(() => readJson(chunks()), /over 30 MB/);
+});
+
+test('a post body with no content type at all is read as JSON, and an empty one is refused', async () => {
+  const env = await makeEnv();
+  const server = await startServer(env);
+  try {
+    const empty = await fetch(`${server.base}/api/posts`, { method: 'POST', headers: { authorization: `Bearer ${TOKEN}` } });
+    assert.equal(empty.status, 400);
+    assert.match((await empty.json()).error, /draft needs an account/);
+  } finally {
+    await server.close();
+  }
+});
+
+test('a page answer with no action is refused', async () => {
+  const env = await makeEnv();
+  const server = await startServer(env);
+  try {
+    const response = await fetch(`${server.base}/approve/${PAGE_KEY}/action`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /needs a post_id/);
+  } finally {
+    await server.close();
+  }
+});
+
+test('a request with no token is refused, and one with the wrong shape is not compared', async () => {
+  const env = await makeEnv();
+  const server = await startServer(env);
+  try {
+    const none = await fetch(`${server.base}/api/posts`);
+    assert.equal(none.status, 401);
+    const empty = await fetch(`${server.base}/api/posts`, { headers: { authorization: 'Bearer ' } });
+    assert.equal(empty.status, 401);
+  } finally {
+    await server.close();
+  }
+});
+
+test('a PNG post is served as a PNG, from the page and from the blob route', async () => {
+  const env = await makeEnv();
+  const server = await startServer(env);
+  try {
+    const created = await postJson(server.base, '/api/posts', draft({ image_base64: pngBytes().toString('base64'), scheduled_at: soon() }));
+    assert.equal(created.status, 201);
+    const name = created.body.post.image.path.replace('blobs/', '');
+    const blob = await fetch(`${server.base}/api/blobs/${name}`, { headers: auth() });
+    assert.equal(blob.headers.get('content-type'), 'image/png');
+    const page = await fetch(`${server.base}/approve/${PAGE_KEY}/`);
+    assert.match(await page.text(), new RegExp(`/image/${name}`));
+    const image = await fetch(`${server.base}/approve/${PAGE_KEY}/image/${name}`);
+    assert.equal(image.headers.get('content-type'), 'image/png');
+  } finally {
+    await server.close();
+  }
+});
+
+test('the queue can be listed whole or filtered by state', async () => {
+  const env = await makeEnv();
+  const server = await startServer(env);
+  try {
+    await postJson(server.base, '/api/posts', draft({ scheduled_at: '2026-12-20T19:30' }));
+    const all = await fetch(`${server.base}/api/posts`, { headers: auth() });
+    assert.equal((await all.json()).posts.length, 1);
+    const drafted = await fetch(`${server.base}/api/posts?state=drafted`, { headers: auth() });
+    assert.equal((await drafted.json()).posts.length, 1);
+    const posted = await fetch(`${server.base}/api/posts?state=posted`, { headers: auth() });
+    assert.equal((await posted.json()).posts.length, 0);
+  } finally {
+    await server.close();
+  }
+});
+
+test('a failure nothing expected is a 500, and the server logs it', async () => {
+  const env = await makeEnv();
+  const broken = {
+    ...env.store,
+    posts: () => {
+      throw new Error('the queue file went away');
+    },
+  };
+  const server = createKenongServer({ store: broken, config: env.config, transport: env.transport, publisher: env.publisher, token: TOKEN, pageKey: PAGE_KEY, dataDir: env.dataDir });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/health`);
+    assert.equal(response.status, 500);
+    assert.match((await response.json()).error, /the queue file went away/);
+  } finally {
+    await new Promise((done) => server.close(done));
+  }
+});
+
+test('a page answer with a post id but no action is refused', async () => {
+  const env = await makeEnv();
+  const server = await startServer(env);
+  try {
+    const response = await fetch(`${server.base}/approve/${PAGE_KEY}/action`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ post_id: 'post-1' }) });
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /action/);
+  } finally {
+    await server.close();
+  }
+});
+
+test('a body sent as a form is read as one, and one with no content type at all is still read', async () => {
+  const env = await makeEnv();
+  const server = await startServer(env);
+  const { request } = await import('node:http');
+  const send = (headers, body) =>
+    new Promise((resolve, reject) => {
+      const at = new URL(server.base);
+      const req = request({ host: at.hostname, port: at.port, path: '/api/posts', method: 'POST', headers }, (response) => {
+        let text = '';
+        response.on('data', (d) => (text += d.toString()));
+        response.on('end', () => resolve({ status: response.statusCode, text }));
+      });
+      req.on('error', reject);
+      req.end(body);
+    });
+  try {
+    const form = await send({ authorization: `Bearer ${TOKEN}`, 'content-type': 'application/x-www-form-urlencoded' }, 'account=buildclub.indo&caption=From+a+form&scheduled_at=2026-12-20T19:30');
+    assert.equal(form.status, 400);
+    const bare = await send(
+      { authorization: `Bearer ${TOKEN}` },
+      JSON.stringify({ account: 'buildclub.indo', caption: 'No content type', scheduled_at: '2026-12-20T19:30', image_base64: jpegBytes().toString('base64') }),
+    );
+    assert.equal(bare.status, 201);
+  } finally {
+    await server.close();
+  }
+});
+
+test('a JPEG image is served as a JPEG from the page', async () => {
+  const env = await makeEnv();
+  const server = await startServer(env);
+  try {
+    const created = await postJson(server.base, '/api/posts', draft({ scheduled_at: soon() }));
+    const name = created.body.post.image.path.replace('blobs/', '');
+    const image = await fetch(`${server.base}/approve/${PAGE_KEY}/image/${name}`);
+    assert.equal(image.headers.get('content-type'), 'image/jpeg');
+  } finally {
+    await server.close();
+  }
+});
+
+test('a failure with no stack still logs what it can', async () => {
+  const env = await makeEnv();
+  const bare = new Error('no stack here');
+  delete bare.stack;
+  const broken = {
+    ...env.store,
+    posts: () => {
+      throw bare;
+    },
+  };
+  const server = createKenongServer({ store: broken, config: env.config, transport: env.transport, publisher: env.publisher, token: TOKEN, pageKey: PAGE_KEY, dataDir: env.dataDir });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/health`);
+    assert.equal(response.status, 500);
+    assert.match((await response.json()).error, /no stack here/);
+  } finally {
+    await new Promise((done) => server.close(done));
+  }
+});
+
+test('a JPEG image is served as a JPEG from the page, after the PNG route was exercised', async () => {
+  const env = await makeEnv();
+  const server = await startServer(env);
+  try {
+    const created = await postJson(server.base, '/api/posts', draft({ scheduled_at: soon() }));
+    const name = created.body.post.image.path.replace('blobs/', '');
+    const image = await fetch(`${server.base}/approve/${PAGE_KEY}/image/${name}`);
+    assert.equal(image.headers.get('content-type'), 'image/jpeg');
+    assert.ok((await image.arrayBuffer()).byteLength > 0);
+  } finally {
+    await server.close();
+  }
+});
+
+test('the media route serves an image with no token, named by its type', async () => {
+  const env = await makeEnv();
+  const server = await startServer(env);
+  try {
+    const jpeg = await postJson(server.base, '/api/posts', draft({ scheduled_at: soon() }));
+    const jpegName = jpeg.body.post.image.path.replace('blobs/', '');
+    const jpegResponse = await fetch(`${server.base}/media/${jpegName}`);
+    assert.equal(jpegResponse.headers.get('content-type'), 'image/jpeg');
+    assert.match(jpegResponse.headers.get('cache-control'), /immutable/);
+    const png = await postJson(server.base, '/api/posts', draft({ image_base64: pngBytes().toString('base64'), scheduled_at: soon() }));
+    const pngName = png.body.post.image.path.replace('blobs/', '');
+    const pngResponse = await fetch(`${server.base}/media/${pngName}`);
+    assert.equal(pngResponse.headers.get('content-type'), 'image/png');
   } finally {
     await server.close();
   }

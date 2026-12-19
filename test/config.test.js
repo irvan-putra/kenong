@@ -70,3 +70,10 @@ test('an unknown account lists the ones that exist', () => {
   assert.equal(findAccount(config, 'buildclub.indo').platform, 'instagram');
   assert.throws(() => findAccount(config, 'nobody'), /no account called "nobody"; the config lists buildclub\.indo/);
 });
+
+test('a config with no transport at all is refused, naming what transport.kind may be', () => {
+  assert.throws(
+    () => validateConfig({ data_dir: 'data', slots: ['19:30'], approval_lead_minutes: 1, nudge_after_minutes: 1, platform_retry_limit: 3, accounts: [account] }),
+    /transport\.kind has to be one of console, http/,
+  );
+});

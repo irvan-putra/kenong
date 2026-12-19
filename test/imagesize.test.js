@@ -47,3 +47,11 @@ test('a broken marker length does not run away', () => {
   const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]);
   assert.equal(imageSize(bytes), null);
 });
+
+test('a JPEG that ends before its frame header is unknown', () => {
+  assert.equal(imageSize(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xd9]), Buffer.alloc(20)])), null);
+});
+
+test('a JPEG frame header with a zero height is refused, not reported as a size', () => {
+  assert.equal(imageSize(jpegWithSize(100, 0)), null);
+});
