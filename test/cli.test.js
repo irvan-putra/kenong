@@ -220,18 +220,25 @@ test('serve starts, prints the page path, and stops on a signal', async () => {
   try {
     const started = await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('serve did not start: ' + out)), 10000);
-      child.stdout.on('data', () => {
+      const check = () => {
         if (out.includes('kenong listening on')) {
           clearTimeout(timer);
+          child.stdout.off('data', check);
           resolve(out);
         }
-      });
+      };
+      child.stdout.on('data', check);
+      // The line can already have arrived before this listener was attached, so look once now.
+      check();
     });
     assert.match(started, /approval page: \/approve\/<KENONG_PAGE_KEY>\/ \(29 characters, kept out of the log\)/);
     assert.match(started, /publisher: buildclub\.indo -> reminder/);
   } finally {
-    child.kill('SIGTERM');
-    await new Promise((done) => child.on('exit', done));
+    if (child.exitCode === null && child.signalCode === null) {
+      const exited = new Promise((done) => child.on('exit', done));
+      child.kill('SIGTERM');
+      await exited;
+    }
   }
 });
 
