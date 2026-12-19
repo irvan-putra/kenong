@@ -8,6 +8,11 @@ import { requestJson } from './http.js';
 
 export const CAPTION_LIMIT = 1024;
 
+/** The adapter's inputs: the environment it reads its credential from, the fetch it posts with,
+ * where the stored images are, and the API host (a test hands in its own).
+ * @param {{env?: any, fetchImpl?: Function, dataDir?: string, apiBase?: string}} [options]
+ * @returns {any} the publisher
+ */
 export function createTelegramPublisher({ env = process.env, fetchImpl = globalThis.fetch, dataDir, apiBase = 'https://api.telegram.org' } = {}) {
   const token = requireEnv(env, 'KENONG_TELEGRAM_BOT_TOKEN');
   const chatId = requireEnv(env, 'KENONG_TELEGRAM_CHAT_ID');

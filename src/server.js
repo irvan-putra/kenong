@@ -36,7 +36,7 @@ function sendText(response, status, text) {
   response.end(`${text}\n`);
 }
 
-async function readJson(request) {
+export async function readJson(request) {
   const chunks = [];
   let total = 0;
   for await (const chunk of request) {
@@ -98,13 +98,18 @@ function pageActionText(body) {
 
 function keyMatches(supplied, expected) {
   const left = Buffer.from(String(supplied ?? ''));
-  const right = Buffer.from(String(expected ?? ''));
+  const right = Buffer.from(String(expected));
   if (left.length !== right.length || left.length === 0) {
     return false;
   }
   return timingSafeEqual(left, right);
 }
 
+/**
+ * The HTTP server: the page, the due summary, the API and the images.
+ * @param {{store: any, config: any, transport: any, publisher: any, token: string|null, pageKey?: string|null, dataDir: string, log?: (line: string) => void}} o
+ * @returns {import('node:http').Server} the server, not yet listening
+ */
 export function createKenongServer({ store, config, transport, publisher, token, pageKey = null, dataDir, log = () => {} }) {
   const quietTransport = { name: 'page', send: async () => ({ messageId: null }) };
   const pagePath = pageKey ? `/approve/${encodeURIComponent(pageKey)}/` : null;
@@ -112,7 +117,7 @@ export function createKenongServer({ store, config, transport, publisher, token,
 
   const server = createHttpServer(async (request, response) => {
     try {
-      const url = new URL(request.url ?? '/', 'http://kenong.local');
+      const url = new URL(request.url, 'http://kenong.local');
       const parts = url.pathname.split('/').filter((part) => part !== '');
 
       if (request.method === 'GET' && url.pathname === '/api/health') {

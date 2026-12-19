@@ -8,6 +8,10 @@ import { addMinutes } from '../time.js';
 export function createReminderPublisher() {
   return {
     name: 'reminder',
+    /**
+     * @param {{post: any, transport: any, config: any, now: Date, note?: string|null}} o
+     * @returns {Promise<any>} what was delivered, and the reminder it created
+     */
     async publish({ post, transport, config, now, note = null }) {
       const message = reminderMessage(post, {
         config,

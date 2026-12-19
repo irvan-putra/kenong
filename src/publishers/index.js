@@ -51,10 +51,11 @@ export function credentialReport(config, env = process.env) {
     const publisher = account.publisher ?? REMINDER;
     const adapter = ADAPTERS[publisher];
     if (!adapter) {
-      return { account: account.id, publisher, missing: [], known: false };
+      // The reminder path has nothing to log in to, so it asks for no credential.
+      return { account: account.id, publisher, missing: [] };
     }
     const missing = adapter.needs.filter((name) => typeof env[name] !== 'string' || env[name].trim() === '');
-    return { account: account.id, publisher, missing, known: true };
+    return { account: account.id, publisher, missing };
   });
 }
 

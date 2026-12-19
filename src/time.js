@@ -86,17 +86,17 @@ export function nextSlotAfter(date, slots) {
   }
   const ordered = [...slots].sort();
   const start = wibParts(date);
+  // Every day carries every configured slot, so one of the next nine days always has one after
+  // `date`. The candidates are built first and the first one after `date` is the answer.
+  const candidates = [];
   for (let offset = 0; offset <= 8; offset += 1) {
     const day = new Date(Date.UTC(start.year, start.month - 1, start.day + offset));
     const stamp = `${day.getUTCFullYear()}-${pad2(day.getUTCMonth() + 1)}-${pad2(day.getUTCDate())}`;
     for (const slot of ordered) {
-      const candidate = parseWib(`${stamp}T${slot}`);
-      if (candidate.getTime() > date.getTime()) {
-        return candidate;
-      }
+      candidates.push(parseWib(`${stamp}T${slot}`));
     }
   }
-  throw new TimeError('no free slot in the next eight days');
+  return candidates.find((candidate) => candidate.getTime() > date.getTime());
 }
 
 // Minutes between two instants, rounded to whole minutes.

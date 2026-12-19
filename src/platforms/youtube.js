@@ -9,14 +9,20 @@ export const TITLE_LIMIT = 100;
 export const DESCRIPTION_LIMIT = 5000;
 
 function titleFor(post) {
-  const firstLine =
-    post.caption
-      .split('\n')
-      .map((line) => line.trim())
-      .find((line) => line !== '') ?? '';
+  // The caption was checked before it was queued, so it always has a line that says something:
+  // an empty caption never reaches a post.
+  const firstLine = post.caption
+    .split('\n')
+    .map((line) => line.trim())
+    .find((line) => line !== '');
   return firstLine.slice(0, TITLE_LIMIT);
 }
 
+/** The adapter's inputs: the environment it reads its credential from, the fetch it posts with,
+ * where the stored images are, and the API host (a test hands in its own).
+ * @param {{env?: any, fetchImpl?: Function, dataDir?: string, apiBase?: string}} [options]
+ * @returns {any} the publisher
+ */
 export function createYouTubePublisher({ env = process.env, fetchImpl = globalThis.fetch, dataDir, apiBase = 'https://www.googleapis.com' } = {}) {
   const token = requireEnv(env, 'KENONG_YOUTUBE_TOKEN');
 

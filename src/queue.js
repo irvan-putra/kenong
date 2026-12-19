@@ -19,6 +19,13 @@ export function canTransition(from, to) {
   return (ALLOWED[from] ?? []).includes(to);
 }
 
+/**
+ * Move a post to another state, recording the move in the post's own history.
+ * @param {any} post the post to move
+ * @param {string} to the state it moves to
+ * @param {{reason: string, now: Date}} move why, and when
+ * @returns {any} the same post
+ */
 export function transition(post, to, { reason, now }) {
   if (!STATES.includes(to)) {
     throw new StateError(`"${to}" is not a Kenong state`);

@@ -107,7 +107,7 @@ function closeReminder(store, post, now) {
 
 async function askLateChoice({ store, config, transport, post, now }) {
   transition(post, 'late_choice', { reason: 'approved after its slot', now });
-  const message = lateChoiceMessage(post, config, now);
+  const message = lateChoiceMessage(post, config);
   await transport.send(message);
   store.record({ at: now.toISOString(), type: 'late_choice_asked', post_id: post.id, detail: {} });
   return message;

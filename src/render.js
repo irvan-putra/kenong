@@ -56,6 +56,12 @@ export function approvalMessage(post, config) {
   });
 }
 
+/**
+ * The message that carries everything needed to post by hand.
+ * @param {any} post
+ * @param {{config?: object, nudgeMinutes?: number, now?: Date, missed?: boolean, note?: string|null}} [options]
+ * @returns {any} the envelope a transport sends
+ */
 export function reminderMessage(post, { config, nudgeMinutes = 60, now = new Date(), missed = false, note = null } = {}) {
   const { label, note: accountNote } = accountLine(post, config ?? { accounts: [] });
   const scheduled = new Date(post.scheduled_at);

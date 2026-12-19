@@ -14,6 +14,11 @@ export function submitAt(post, config) {
   return new Date(new Date(post.scheduled_at).getTime() - config.approval_lead_minutes * 60000);
 }
 
+/**
+ * One pass of the tick: what is due now, and what to do about each thing.
+ * @param {{store: any, config: any, transport: any, publisher: any, now?: Date, log?: (line: string) => void}} o
+ * @returns {Promise<any[]>} what this pass did
+ */
 export async function tick({ store, config, transport, publisher, now = new Date(), log = () => {} }) {
   const actions = [];
   const ordered = store.posts().sort((left, right) => left.scheduled_at.localeCompare(right.scheduled_at));
@@ -88,7 +93,7 @@ export async function tick({ store, config, transport, publisher, now = new Date
     if (post.confirmed_at) {
       continue;
     }
-    const message = nudgeMessage(post, { now });
+    const message = nudgeMessage(post);
     await transport.send(message);
     reminder.nudged_at = now.toISOString();
     store.record({ at: now.toISOString(), type: 'nudged', post_id: post.id, detail: {} });
@@ -100,6 +105,11 @@ export async function tick({ store, config, transport, publisher, now = new Date
 }
 
 // The one place that decides how often the tick runs.
+/**
+ * The loop that runs the tick, and the handle that stops it.
+ * @param {{store: any, config: any, transport: any, publisher: any, intervalMinutes?: number, log?: (line: string) => void, now?: () => Date}} o
+ * @returns {{run: () => Promise<void>, stop: () => void, nextRunAt: () => Date}} the loop's handle
+ */
 export function startLoop({ store, config, transport, publisher, intervalMinutes = 5, log = () => {}, now = () => new Date() }) {
   const run = async () => {
     try {

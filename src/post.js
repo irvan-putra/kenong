@@ -39,6 +39,14 @@ export async function ingestPostImage(dataDir, input) {
   throw new ValidationError('a draft needs an image_path or an image_base64');
 }
 
+/**
+ * A validated draft, stored with its image.
+ * @param {any} store
+ * @param {any} config
+ * @param {any} input the draft as it arrived: account, caption, scheduled_at, image
+ * @param {{now?: Date, dataDir?: string}} [options]
+ * @returns {Promise<any>} the queued post
+ */
 export async function createPost(store, config, input, { now = new Date(), dataDir } = {}) {
   if (typeof input !== 'object' || input === null) {
     throw new ValidationError('a draft has to be an object');

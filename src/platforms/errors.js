@@ -66,7 +66,7 @@ function retryAfter(response) {
 export function errorForResponse(platform, response, body, text = '') {
   const status = response?.status ?? 0;
   const { code, reason, message, type } = reasonOf(body);
-  const said = message ?? text.slice(0, 200) ?? '';
+  const said = message ?? text.slice(0, 200);
   const options = { code, status, retryAfterSeconds: retryAfter(response) };
 
   if (status === 429) {

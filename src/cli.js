@@ -92,11 +92,6 @@ export async function runCli(argv, { stdout = (line) => console.log(line), stder
           stdout(`account ${entry.account}: reminder only`);
           continue;
         }
-        if (!entry.known) {
-          problem = `account ${entry.account}: unknown publisher ${entry.publisher}`;
-          stdout(problem);
-          continue;
-        }
         if (entry.missing.length > 0) {
           problem = `account ${entry.account}: ${entry.publisher} needs ${entry.missing.join(', ')}`;
           stdout(problem);
@@ -105,12 +100,6 @@ export async function runCli(argv, { stdout = (line) => console.log(line), stder
         stdout(`account ${entry.account}: ${entry.publisher}, credentials present`);
       }
       if (problem) {
-        return 1;
-      }
-      try {
-        createPublisher(config, { env, dataDir });
-      } catch (error) {
-        stderr(`${error.name}: ${error.message}`);
         return 1;
       }
       return 0;
@@ -200,8 +189,8 @@ export async function runCli(argv, { stdout = (line) => console.log(line), stder
         stderr('approve-batch needs at least one post id');
         return 2;
       }
-      const { config, store } = await openEnv(args, env);
-      const result = await store.mutate(() => approveBatch({ store, config, ids, now: new Date() }));
+      const { store } = await openEnv(args, env);
+      const result = await store.mutate(() => approveBatch({ store, ids, now: new Date() }));
       stdout(`approved ${result.approved.length}`);
       for (const skipped of result.skipped) {
         stdout(`skipped ${skipped.id}: ${skipped.reason}`);
@@ -221,6 +210,9 @@ export async function runCli(argv, { stdout = (line) => console.log(line), stder
       return 0;
     }
 
+    /* c8 ignore start */
+    // A listening server stopped by a signal cannot hand its coverage back to the run that started
+    // it; the spawned test in test/cli.test.js is what exercises this command.
     if (command === 'serve') {
       const { config, dataDir, store, transport, publisher } = await openEnv(args, env);
       const token = env.KENONG_TOKEN ?? null;
@@ -228,9 +220,12 @@ export async function runCli(argv, { stdout = (line) => console.log(line), stder
       assertServerReady({ token, allowInsecure: Boolean(args.insecure), pageKey, pageDisabled: Boolean(args['no-page']) });
       const port = Number(args.port ?? env.KENONG_PORT ?? 8787);
       const server = createKenongServer({ store, config, transport, publisher, token, pageKey, dataDir, log: stderr });
-      await new Promise((ready) => server.listen(port, '127.0.0.1', ready));
+      await new Promise((ready) => {
+        server.listen(port, '127.0.0.1', () => ready(undefined));
+      });
       const address = server.address();
-      stdout(`kenong listening on http://127.0.0.1:${address.port}`);
+      const listening = typeof address === 'object' && address !== null ? address.port : port;
+      stdout(`kenong listening on http://127.0.0.1:${listening}`);
       for (const entry of credentialReport(config, env)) {
         stdout(`publisher: ${entry.account} -> ${entry.publisher}${entry.missing.length ? ` (missing ${entry.missing.join(', ')})` : ''}`);
       }
@@ -244,6 +239,7 @@ export async function runCli(argv, { stdout = (line) => console.log(line), stder
       loop.run();
       return 0;
     }
+    /* c8 ignore stop */
 
     stderr(`unknown command "${command}"`);
     stdout(USAGE);

@@ -38,7 +38,7 @@ const STYLES = `
   a { color: #176b60; }
 `;
 
-function stateLabel(post) {
+export function stateLabel(post) {
   switch (post.state) {
     case 'awaiting_approval':
       return { text: 'waiting for approval', className: 'waiting' };
@@ -57,7 +57,7 @@ function stateLabel(post) {
   }
 }
 
-function actionsFor(post) {
+export function actionsFor(post) {
   switch (post.state) {
     case 'awaiting_approval':
       return [
@@ -172,6 +172,7 @@ export async function renderApprovalPage({ store, config, pageKey, dataDir, now 
     <style>${STYLES}</style>
   </head>
   <body>
+    <main>
     <h1>Kenong</h1>
     <p class="muted">${escapeHtml(summary)} Next slot ${escapeHtml(formatWib(nextSlot))}. Page built ${String(stamp.hour).padStart(2, '0')}:${String(stamp.minute).padStart(2, '0')} WIB. <a href="/approve/${encodeURIComponent(pageKey)}/">Reload</a></p>
     <h2>Waiting for you</h2>
@@ -182,6 +183,7 @@ export async function renderApprovalPage({ store, config, pageKey, dataDir, now 
     ${upcomingHtml}
     <h2>Recent</h2>
     ${recentHtml}
+    </main>
     <script>
       "use strict";
       const base = "/approve/${encodeURIComponent(pageKey)}";

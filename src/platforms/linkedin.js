@@ -8,6 +8,11 @@ import { request, requestJson } from './http.js';
 export const COMMENTARY_LIMIT = 3000;
 export const LINKEDIN_VERSION = '202512';
 
+/** The adapter's inputs: the environment it reads its credential from, the fetch it posts with,
+ * where the stored images are, and the API host (a test hands in its own).
+ * @param {{env?: any, fetchImpl?: Function, dataDir?: string, apiBase?: string}} [options]
+ * @returns {any} the publisher
+ */
 export function createLinkedInPublisher({ env = process.env, fetchImpl = globalThis.fetch, dataDir, apiBase = 'https://api.linkedin.com' } = {}) {
   const token = requireEnv(env, 'KENONG_LINKEDIN_TOKEN');
   const personId = requireEnv(env, 'KENONG_LINKEDIN_PERSON_ID');
