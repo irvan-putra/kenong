@@ -38,7 +38,7 @@ export function missingTitles(dir) {
 
 /**
  * @param {string[]} argv
- * @param {{dir?: string}} [opts]
+ * @param {{dir?: string, defaultDir?: string}} [opts]
  * @returns {number} 0 when every page has a title
  */
 export function main(argv = [], opts = {}) {
