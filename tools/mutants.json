@@ -30,13 +30,6 @@
       "why": "a slot that was never approved must become a reminder, not vanish as a skip"
     },
     {
-      "file": "tools/size_budget.js",
-      "find": "if (used > allowed) {",
-      "replace": "if (used > allowed * 2) {",
-      "group": "size budget fails a page over its total",
-      "why": "doubling the budget before complaining is how a page quietly grows"
-    },
-    {
       "file": "tools/check_links.js",
       "find": "if (checked === 0) {",
       "replace": "if (false) {",

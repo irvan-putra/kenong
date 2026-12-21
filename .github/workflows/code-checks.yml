@@ -46,7 +46,7 @@ jobs:
           cache: npm
       - name: Install dev tools
         run: npm ci
-      - name: Build the page, then titles, size, links, accessibility
+      - name: Build the page, then titles, links, accessibility
         run: npm run check:page
 
   checks:

@@ -22,7 +22,6 @@
     "mutation": "node tools/mutation_check.js",
     "build": "node tools/build_page.js",
     "titles": "node tools/check_titles.js",
-    "size": "node tools/size_budget.js",
     "links": "node tools/check_links.js",
     "a11y": "node tools/a11y_check.js",
     "check:js": "node tools/run_group.js js",

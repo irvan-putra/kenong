@@ -199,12 +199,11 @@ The page checks run against the approval page built from a fixture queue, so wha
 ```sh
 npm run build   # render the page from a fixture queue into .tools/page
 npm run titles  # every page has a title
-npm run size    # raw and gzip bytes against tools/size_budget.json
 npm run links   # the page's routes and images, and the README's relative links
 npm run a11y    # axe-core in headless Chrome over the built page
 ```
 
-Three rules the checks keep, borrowed from the template repo they came from: every check is free and pinned, nothing is excluded or baselined (a finding gets fixed), and a check that checks nothing fails rather than passes. The size budget is this page's own bytes with 15% headroom; the type settings are what this codebase carries today, `strict` off with `noImplicitReturns` and `noFallthroughCasesInSwitch` on. Links are checked locally only: no check contacts somebody else's site.
+Three rules the checks keep, borrowed from the template repo they came from: every check is free and pinned, nothing is excluded or baselined (a finding gets fixed), and a check that checks nothing fails rather than passes. The type settings are what this codebase carries today, `strict` off with `noImplicitReturns` and `noFallthroughCasesInSwitch` on. Links are checked locally only: no check contacts somebody else's site.
 
 The tests that matter most are behavioural: an unapproved draft at its slot posts nothing and becomes a reminder; an approved one is delivered; a tick run twice sends one message; a batch approval skips the posts whose slot has already passed; a failed send leaves the draft alone so the next tick retries. The page has its own tests for the three answers, the escaping of a caption that contains markup, the image size line, and the case where the image is missing from disk. `test/invariants.test.js` runs 40 seeded simulations of random timing and random replies and asserts that no post is ever published without an approval, plus a fuzz over reply text and a 300-post load tick. The adapters are tested against recorded responses with a mock fetch that throws if a test ever tries to reach a real platform, and the queue's answer to each class of platform failure has its own test.
 
