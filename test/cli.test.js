@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { runCli } from '../src/cli.js';
 import { createPost } from '../src/post.js';
 import { toWibStamp } from '../src/time.js';
-import { makeEnv } from './helpers.js';
+import { makeEnv, slotAhead, slotTomorrow } from './helpers.js';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { mkdtemp, writeFile } from 'node:fs/promises';
@@ -59,7 +59,7 @@ test('check and slots describe the config without changing anything', async () =
 
 test('a draft, the queue, a reply and a batch all work from the command line', async () => {
   const setupInfo = await setup();
-  const drafted = await cli(['draft', '--account', 'buildclub.indo', '--caption', 'A caption from the terminal.', '--image', setupInfo.imagePath, '--at', '2026-12-20T19:30'], setupInfo);
+  const drafted = await cli(['draft', '--account', 'buildclub.indo', '--caption', 'A caption from the terminal.', '--image', setupInfo.imagePath, '--at', slotAhead()], setupInfo);
   assert.equal(drafted.code, 0, drafted.stderr);
   const postId = drafted.stdout.trim().split(' ')[0];
   assert.match(postId, /^post-/);
@@ -75,7 +75,7 @@ test('a draft, the queue, a reply and a batch all work from the command line', a
   const approved = await cli(['queue', '--state', 'approved'], setupInfo);
   assert.match(approved.stdout, new RegExp(postId));
 
-  const second = await cli(['draft', '--account', 'buildclub.indo', '--caption', 'Second caption.', '--image', setupInfo.imagePath, '--at', '2026-12-21T19:30'], setupInfo);
+  const second = await cli(['draft', '--account', 'buildclub.indo', '--caption', 'Second caption.', '--image', setupInfo.imagePath, '--at', slotTomorrow()], setupInfo);
   const secondId = second.stdout.trim().split(' ')[0];
   const batch = await cli(['approve-batch', secondId], setupInfo);
   assert.equal(batch.code, 0, batch.stderr);
@@ -96,7 +96,7 @@ test('the command line explains what is missing', async () => {
   assert.equal(unknown.code, 2);
   assert.match(unknown.stderr, /unknown command/);
 
-  const noCaption = await cli(['draft', '--account', 'buildclub.indo', '--image', setupInfo.imagePath, '--at', '2026-12-20T19:30'], setupInfo);
+  const noCaption = await cli(['draft', '--account', 'buildclub.indo', '--image', setupInfo.imagePath, '--at', slotAhead()], setupInfo);
   assert.equal(noCaption.code, 2);
   assert.match(noCaption.stderr, /needs --caption/);
 
@@ -168,15 +168,15 @@ test('a caption file is read as the caption', async () => {
   const setupInfo = await setup();
   const captionPath = join(setupInfo.dir, 'caption.txt');
   await writeFile(captionPath, 'A caption from a file.\n');
-  const drafted = await cli(['draft', '--account', 'buildclub.indo', '--caption-file', captionPath, '--image', setupInfo.imagePath, '--at', '2026-12-20T19:30'], setupInfo);
+  const drafted = await cli(['draft', '--account', 'buildclub.indo', '--caption-file', captionPath, '--image', setupInfo.imagePath, '--at', slotAhead()], setupInfo);
   assert.equal(drafted.code, 0, drafted.stderr);
   assert.match(drafted.stdout, /A caption from a file/);
 });
 
 test('a batch says which posts it approved and why it left the rest', async () => {
   const setupInfo = await setup();
-  const first = await cli(['draft', '--account', 'buildclub.indo', '--caption', 'First.', '--image', setupInfo.imagePath, '--at', '2026-12-20T19:30'], setupInfo);
-  const second = await cli(['draft', '--account', 'buildclub.indo', '--caption', 'Second.', '--image', setupInfo.imagePath, '--at', '2026-12-21T19:30'], setupInfo);
+  const first = await cli(['draft', '--account', 'buildclub.indo', '--caption', 'First.', '--image', setupInfo.imagePath, '--at', slotAhead()], setupInfo);
+  const second = await cli(['draft', '--account', 'buildclub.indo', '--caption', 'Second.', '--image', setupInfo.imagePath, '--at', slotTomorrow()], setupInfo);
   const firstId = first.stdout.trim().split(' ')[0];
   const secondId = second.stdout.trim().split(' ')[0];
   await cli(['reply', firstId, '--text', 'approve'], setupInfo);
@@ -273,8 +273,8 @@ test('reply without a post id says what it needs', async () => {
 
 test('the queue lists what it holds, oldest slot first', async () => {
   const setupInfo = await setup();
-  await cli(['draft', '--account', 'buildclub.indo', '--caption', 'Later.', '--image', setupInfo.imagePath, '--at', '2026-12-21T19:30'], setupInfo);
-  await cli(['draft', '--account', 'buildclub.indo', '--caption', 'Earlier.', '--image', setupInfo.imagePath, '--at', '2026-12-20T19:30'], setupInfo);
+  await cli(['draft', '--account', 'buildclub.indo', '--caption', 'Later.', '--image', setupInfo.imagePath, '--at', slotTomorrow()], setupInfo);
+  await cli(['draft', '--account', 'buildclub.indo', '--caption', 'Earlier.', '--image', setupInfo.imagePath, '--at', slotAhead()], setupInfo);
   const listed = await cli(['queue'], setupInfo);
   assert.equal(listed.code, 0, listed.stderr);
   const order = listed.stdout

@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { test } from 'node:test';
 import { assertServerReady, createKenongServer, readJson } from '../src/server.js';
 import { toWibStamp } from '../src/time.js';
-import { makeEnv, jpegBytes, pngBytes } from './helpers.js';
+import { makeEnv, jpegBytes, pngBytes, slotAhead } from './helpers.js';
 
 const TOKEN = 'test-token';
 const PAGE_KEY = 'page-key-for-tests-0123456789';
@@ -47,7 +47,7 @@ const soon = () => toWibStamp(new Date(Date.now() + 30 * 60000));
 const draft = (overrides = {}) => ({
   account: 'buildclub.indo',
   caption: 'A post for the queue.',
-  scheduled_at: '2026-12-20T19:30',
+  scheduled_at: slotAhead(),
   image_base64: jpegBytes().toString('base64'),
   ...overrides,
 });
@@ -407,7 +407,7 @@ test('health counts the posts in each state', async () => {
   const env = await makeEnv();
   const server = await startServer(env);
   try {
-    await postJson(server.base, '/api/posts', draft({ scheduled_at: '2026-12-20T19:30' }));
+    await postJson(server.base, '/api/posts', draft());
     const health = await fetch(`${server.base}/api/health`);
     const body = await health.json();
     assert.equal(body.posts, 1);
@@ -497,7 +497,7 @@ test('the queue can be listed whole or filtered by state', async () => {
   const env = await makeEnv();
   const server = await startServer(env);
   try {
-    await postJson(server.base, '/api/posts', draft({ scheduled_at: '2026-12-20T19:30' }));
+    await postJson(server.base, '/api/posts', draft());
     const all = await fetch(`${server.base}/api/posts`, { headers: auth() });
     assert.equal((await all.json()).posts.length, 1);
     const drafted = await fetch(`${server.base}/api/posts?state=drafted`, { headers: auth() });
@@ -557,11 +557,14 @@ test('a body sent as a form is read as one, and one with no content type at all 
       req.end(body);
     });
   try {
-    const form = await send({ authorization: `Bearer ${TOKEN}`, 'content-type': 'application/x-www-form-urlencoded' }, 'account=buildclub.indo&caption=From+a+form&scheduled_at=2026-12-20T19:30');
+    const form = await send(
+      { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/x-www-form-urlencoded' },
+      `account=buildclub.indo&caption=From+a+form&scheduled_at=${encodeURIComponent(slotAhead())}`,
+    );
     assert.equal(form.status, 400);
     const bare = await send(
       { authorization: `Bearer ${TOKEN}` },
-      JSON.stringify({ account: 'buildclub.indo', caption: 'No content type', scheduled_at: '2026-12-20T19:30', image_base64: jpegBytes().toString('base64') }),
+      JSON.stringify({ account: 'buildclub.indo', caption: 'No content type', scheduled_at: slotAhead(), image_base64: jpegBytes().toString('base64') }),
     );
     assert.equal(bare.status, 201);
   } finally {

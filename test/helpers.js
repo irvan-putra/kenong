@@ -8,6 +8,20 @@ import { join } from 'node:path';
 import { validateConfig, withDefaults } from '../src/config.js';
 import { createPublisher } from '../src/publishers/index.js';
 import { Store } from '../src/store.js';
+import { MINUTE_MS, toWibStamp } from '../src/time.js';
+
+// A slot in the future, in WIB wall-clock form. The CLI tests spawn the real binary and the server
+// tests run the real server, so neither can freeze the clock: a date written down here stops being
+// in the future the day the calendar passes it, and the draft comes back "missed" instead of
+// "drafted". Ask for a slot relative to now instead.
+export function slotAhead(minutes = 90) {
+  return toWibStamp(new Date(Date.now() + minutes * MINUTE_MS));
+}
+
+// The same slot a day later, for a test that needs two posts in a known order.
+export function slotTomorrow(minutes = 90) {
+  return slotAhead(minutes + 24 * 60);
+}
 
 export const JPEG_SIGNATURE = [0xff, 0xd8, 0xff, 0xe0];
 export const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
