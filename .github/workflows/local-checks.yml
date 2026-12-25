@@ -6,7 +6,7 @@ name: Local checks
 # drift apart.
 on:
   push:
-    branches: [main, "pilot/**"]
+    branches: [main, 'pilot/**']
   pull_request:
   workflow_dispatch:
 
