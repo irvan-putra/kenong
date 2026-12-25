@@ -18,8 +18,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
+          fetch-depth: 0
       - uses: jdx/mise-action@v3
       - name: hk run check
+        env:
+          # The commits this run is about: the pushed range on a push, the pull request's own
+          # head on a pull request. ci/local-checks.sh fails when it cannot tell which, rather
+          # than checking nothing and passing.
+          CHECKS_BASE: ${{ github.event.before }}
+          CHECKS_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           . ci/git-identity.sh
           hk run check
