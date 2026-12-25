@@ -1,0 +1,24 @@
+amends "hk:/Config.pkl"
+
+// The local, deterministic half of patuh's rules. Each step is a shell command
+// patuh owns; hk selects the files, runs them in parallel and installs the hook.
+//
+// The command goes through `git rev-parse --show-toplevel` because hk runs the
+// hook from outside the worktree: a bare `sh ci/local-checks.sh` works from a
+// terminal and fails from the hook with "cannot open ci/local-checks.sh".
+local script = "sh \"$(git rev-parse --show-toplevel)/ci/local-checks.sh\""
+
+steps {
+  ["identity"] {
+    check = "\(script) identity"
+  }
+  ["guards"] {
+    check = "\(script) guards"
+  }
+  ["pins"] {
+    check = "\(script) pins"
+  }
+  ["files"] {
+    check = "\(script) files"
+  }
+}

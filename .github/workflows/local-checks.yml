@@ -1,0 +1,25 @@
+name: Local checks
+
+# The same command an agent runs before a commit, run here as well: mise installs
+# the pinned tools from mise.toml, hk runs the steps in hk.pkl over the repository.
+# Nothing in this job is written twice, so the local verdict and this one cannot
+# drift apart.
+on:
+  push:
+    branches: [main, "pilot/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v3
+      - name: hk run check
+        run: |
+          . ci/git-identity.sh
+          hk run check
