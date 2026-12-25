@@ -3,14 +3,20 @@
 #
 #     sh ci/local-checks.sh <identity|guards|pins|files>
 #
-# Each one exits non-zero with one line saying what is wrong. This is the pilot:
-# the rules are patuh's, the running of them is hk's.
+# Each one exits non-zero with one line saying what is wrong. Nothing here reads
+# the network: the references the guards and the pin are checked against live in
+# ci/guards.pin, written when the sync tool last ran, so a slow or broken server
+# can never turn a green repository red. A real mismatch still fails.
 set -eu
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 maintainer_email=$(sed -n 's/^M:[[:space:]]*[^<]*<\([^>]*\)>.*/\1/p' MAINTAINERS | head -n 1)
 
 fail() { echo "local-checks: $1" >&2; exit 1; }
+
+pinned() {  # name
+    sed -n "s/^$1=//p" ci/guards.pin | head -n 1
+}
 
 identity() {
     [ -n "$maintainer_email" ] || fail "MAINTAINERS names no address"
@@ -33,14 +39,17 @@ guards() {
     for f in ci/git-identity.sh ci/push.sh ci/record-contributor.py; do
         [ -f "$f" ] || fail "$f is missing, so the guard copies are not here"
     done
-    base=https://raw.githubusercontent.com/irvan-putra/patuh/main
-    tmp=$(mktemp -d)
-    trap 'rm -rf "$tmp"' EXIT
-    for f in ci/git-identity.sh ci/push.sh; do
-        curl -fsSL "$base/$f" -o "$tmp/$(basename "$f")" || fail "could not fetch patuh's $f"
-        cmp -s "$f" "$tmp/$(basename "$f")" || fail "$f differs from patuh's copy"
+    [ -f ci/guards.pin ] || fail "ci/guards.pin is missing, so there is nothing to compare the guard copies against"
+    for pair in git-identity.sh:IDENTITY push.sh:PUSH; do
+        file="ci/${pair%%:*}"
+        want=$(pinned "${pair##*:}")
+        printf '%s' "$want" | grep -q '^[0-9a-f]\{64\}$' \
+            || fail "ci/guards.pin has no ${pair##*:}=<64 hex> line"
+        got=$(sha256sum "$file" | cut -d' ' -f1)
+        [ "$got" = "$want" ] \
+            || fail "$file does not match the hash pinned in ci/guards.pin, so it has drifted from patuh's copy"
     done
-    echo "guards: git-identity.sh and push.sh match patuh's"
+    echo "guards: git-identity.sh and push.sh match the hashes pinned in ci/guards.pin"
 }
 
 pins() {
@@ -48,11 +57,11 @@ pins() {
     line=$(head -n 1 ci/hooks.pin)
     printf '%s' "$line" | grep -q 'REF=[0-9a-f]\{40\} PRE_COMMIT=[0-9a-f]\{64\} PRE_PUSH=[0-9a-f]\{64\}' \
         || fail "ci/hooks.pin is not REF=<40 hex> PRE_COMMIT=<64 hex> PRE_PUSH=<64 hex>"
-    source_line=$(curl -fsSL https://raw.githubusercontent.com/irvan-putra/cetakan/main/ci/hooks.pin) \
-        || fail "could not fetch cetakan's pin"
-    [ "$line" = "$(printf '%s' "$source_line" | head -n 1)" ] \
-        || fail "this repository's pin is not cetakan's: the installer here would fetch a different hook"
-    echo "pins: ci/hooks.pin is cetakan's line, field for field"
+    want=$(pinned HOOKS)
+    [ -n "$want" ] || fail "ci/guards.pin has no HOOKS= line"
+    [ "$line" = "$want" ] \
+        || fail "this repository's pin is not the one ci/guards.pin records: the installer here would fetch a different hook"
+    echo "pins: ci/hooks.pin is the line ci/guards.pin records, field for field"
 }
 
 files() {
