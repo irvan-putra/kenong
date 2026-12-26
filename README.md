@@ -230,6 +230,8 @@ Kenong does not send notifications. The approval page is where the queue lives a
 Also not here yet: analytics, comment replies, per-platform image checks (size, aspect, format per account), more than one person, and any catch-up window for a slot that came due while the process was down.
 The reasoning behind each design choice, with the platform facts and the date they were read, is on the review page: <https://vanipy.com/kaji/kenong/>.
 
+- [#9 Coverage: the tests are measured too, so the exclude is gone](https://github.com/irvan-putra/kenong/issues/9)
+
 ## License
 
 AGPL-3.0. See [LICENSE](LICENSE).
