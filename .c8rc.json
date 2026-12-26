@@ -1,7 +1,6 @@
 {
   "all": true,
   "include": ["src/**/*.js", "bin/**/*.js", "tools/**/*.js"],
-  "exclude": ["**/*.test.js"],
   "check-coverage": true,
   "lines": 100,
   "functions": 100,
