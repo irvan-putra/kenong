@@ -6,5 +6,5 @@
   "functions": 100,
   "branches": 100,
   "statements": 100,
-  "reporter": ["text"]
+  "reporter": ["text", "json-summary"]
 }
