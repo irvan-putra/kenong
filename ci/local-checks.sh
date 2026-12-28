@@ -18,6 +18,41 @@ pinned() {  # name
     sed -n "s/^$1=//p" ci/guards.pin | head -n 1
 }
 
+addresses() {  # field letters; the addresses those fields carry, across the identity files
+    for f in MAINTAINERS CONTRIBUTORS; do
+        [ -f "$f" ] || continue
+        for k in "$@"; do
+            sed -n "s/^$k:[[:space:]]*[^<]*<\([^>]*\)>.*/\1/p" "$f"
+        done
+    done | sort -u
+}
+
+in_addresses() {  # address, list
+    printf '%s\n' "$2" | grep -qxF "$1"
+}
+
+commits_this_run_is_about() {
+    # The pushed range on a push, the pull request's own head on a pull request. A run that
+    # cannot say which commits it looked at fails: passing without knowing is the defect this
+    # check exists to catch.
+    if [ -n "${CHECKS_HEAD:-}" ]; then
+        git cat-file -e "${CHECKS_HEAD}^{commit}" 2>/dev/null \
+            || fail "CHECKS_HEAD=$CHECKS_HEAD is not a commit here, so this run cannot say which commits it is about"
+        case "${CHECKS_BASE:-}" in
+            ""|0000000000000000000000000000000000000000)
+                echo "$CHECKS_HEAD" ;;
+            *)
+                git cat-file -e "${CHECKS_BASE}^{commit}" 2>/dev/null \
+                    || fail "CHECKS_BASE=$CHECKS_BASE is not a commit here, so this run cannot say which commits it is about"
+                echo "${CHECKS_BASE}..${CHECKS_HEAD}" ;;
+        esac
+    elif [ -n "${GITHUB_ACTIONS:-}" ]; then
+        fail "CHECKS_HEAD is not set, so this run cannot say which commits it is about"
+    else
+        echo HEAD   # a run at a keyboard is about the tip
+    fi
+}
+
 identity() {
     [ -n "$maintainer_email" ] || fail "MAINTAINERS names no address"
     # the identity git would write now
@@ -25,14 +60,26 @@ identity() {
         got=$(git var "$field" | sed -n 's/.*<\(.*\)>.*/\1/p')
         [ "$got" = "$maintainer_email" ] || fail "$field would be $got, and the repository's address is $maintainer_email"
     done
-    # and the commit at the tip
-    tip=$(git log -1 --format='%ae %ce' 2>/dev/null || echo "")
-    if [ -n "$tip" ]; then
-        set -- $tip
-        [ "$1" = "$maintainer_email" ] || fail "the tip commit's author is $1, not $maintainer_email"
-        [ "$2" = "$maintainer_email" ] || fail "the tip commit's committer is $2, not $maintainer_email"
-    fi
-    echo "identity: author and committer are $maintainer_email"
+    # The addresses a commit here may carry: the people the identity files record (M: in
+    # MAINTAINERS, E: in CONTRIBUTORS) and the automation they declare (A:). A commit by an
+    # address in neither list fails, however plausible the address looks.
+    humans=$(addresses M E)
+    automation=$(addresses A)
+    range=$(commits_this_run_is_about)
+    case $range in
+        *..*) list=$(git rev-list "$range") ;;
+        *)    list=$(git rev-list -n 1 "$range") ;;
+    esac
+    [ -n "$list" ] || fail "the range $range names no commits, which cannot be right"
+    for c in $list; do
+        set -- $(git log -1 --format='%ae %ce' "$c")
+        short=$(git rev-parse --short "$c")
+        in_addresses "$1" "$humans" || in_addresses "$1" "$automation" \
+            || fail "commit $short is authored by $1, which is in neither the people nor the automation in MAINTAINERS and CONTRIBUTORS"
+        in_addresses "$2" "$humans" || in_addresses "$2" "$automation" \
+            || fail "commit $short is committed by $2, which is in neither the people nor the automation in MAINTAINERS and CONTRIBUTORS"
+    done
+    echo "identity: every commit in $range is authored and committed by a declared identity"
 }
 
 guards() {
