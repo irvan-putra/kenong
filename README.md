@@ -216,6 +216,7 @@ The tests that matter most are behavioural: an unapproved draft at its slot post
 - A catch-up window for platform posts that came due while the process was down, so a missed slot becomes a reminder rather than a silent hole. Tracked as issue #5.
 - A chat adapter for the approvals, if the page turns out to be one tap too many on a busy day. The transport seam is still there. Tracked as issue #6.
 - Per-account posting windows, and more than one person approving. Tracked as issue #7.
+- **The three questions before the queue acts for you (idea).** The approval gate already answers the second of [Yoga's three questions](https://vanipy.com/kaji/ai-subset-software-engineering/); the other two are whether a step should be automated at all and whether the person approving ends up better off or becomes the exception handler for a machine's drafts. Nothing built beyond the gate. Tracked as issue #10.
 
 X is not on the roadmap. It charges per post and Kenong will not bill per post.
 
