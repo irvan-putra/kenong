@@ -243,7 +243,6 @@ The reasoning behind each design choice, with the platform facts and the date th
 
 - [A chat adapter for the approvals](https://github.com/irvan-putra/kenong/issues/6)
 
-
 ## License
 
 AGPL-3.0. See [LICENSE](LICENSE).
