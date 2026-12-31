@@ -4,3 +4,7 @@ LICENSE
 package-lock.json
 .tools/
 coverage/
+
+# The coverage record is written by tools/coverage_point.py on every recording run, not by
+# hand, so the format check leaves it alone (#14).
+coverage-history.json
