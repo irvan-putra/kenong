@@ -231,7 +231,7 @@ Kenong does not send notifications. The approval page is where the queue lives a
 Also not here yet: analytics, comment replies, per-platform image checks (size, aspect, format per account), more than one person, and any catch-up window for a slot that came due while the process was down.
 The reasoning behind each design choice, with the platform facts and the date they were read, is on the review page: <https://vanipy.com/kaji/kenong/>.
 
-**Connecting and posting**
+### Connecting and posting
 
 - [Connect the first account](https://github.com/irvan-putra/kenong/issues/1)
 - [Video in the queue](https://github.com/irvan-putra/kenong/issues/2)
@@ -239,7 +239,7 @@ The reasoning behind each design choice, with the platform facts and the date th
 - [Per-platform image checks on the approval page](https://github.com/irvan-putra/kenong/issues/4)
 - [Per-account posting windows, and more than one person approving](https://github.com/irvan-putra/kenong/issues/7)
 
-**Approvals**
+### Approvals
 
 - [A chat adapter for the approvals](https://github.com/irvan-putra/kenong/issues/6)
 
