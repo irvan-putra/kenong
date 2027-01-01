@@ -179,7 +179,7 @@ npm run check     # every check, in the order tools/check_groups.json lists them
 `npm run check` runs two groups, the same list the CI job runs one job per group:
 
 ```sh
-npm run check:js    # lint, format, types, duplication, mutation, coverage
+npm run check:js    # lint, format, types, duplication, coverage
 npm run check:page  # build the page, then titles, size, links, accessibility
 ```
 
@@ -190,7 +190,6 @@ npm run lint        # eslint, flat config, no preset packages
 npm run format      # prettier --check
 npm run types       # tsc --checkJs over src, bin and tools
 npm run duplication # jscpd: a clone of 70 tokens fails the run
-npm run mutation    # plant one fault at a time; the tests must catch it
 npm run coverage    # c8 at 100% lines, branches, functions and statements
 ```
 

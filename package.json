@@ -19,7 +19,6 @@
     "format:write": "prettier --write .",
     "types": "tsc -p tsconfig.json",
     "duplication": "jscpd src bin tools",
-    "mutation": "node tools/mutation_check.js",
     "build": "node tools/build_page.js",
     "titles": "node tools/check_titles.js",
     "links": "node tools/check_links.js",

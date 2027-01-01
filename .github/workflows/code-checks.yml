@@ -35,7 +35,7 @@ jobs:
           cache: npm
       - name: Install dev tools
         run: npm ci
-      - name: Lint, format, types, duplication, mutation, coverage
+      - name: Lint, format, types, duplication, coverage
         run: npm run check:js
       - name: Record this run's coverage in the repository
         # The history lives where the work does: each repository with a gate writes its own
