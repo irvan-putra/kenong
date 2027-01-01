@@ -30,5 +30,9 @@ jobs:
           CHECKS_BASE: ${{ github.event.before }}
           CHECKS_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          . ci/git-identity.sh
+          # The guard is installed rather than copied, and CI has the network to fetch it:
+          # the installer refuses anything that is not the guard, and a clone with no guard
+          # refuses the push rather than checking nothing.
+          sh ci/install-push-guard.sh
+          GIT_IDENTITY_SET=1 . "$(git rev-parse --git-dir)/hooks/pre-push"
           hk run check
