@@ -55,7 +55,7 @@ jobs:
         if: always() && github.event_name != 'pull_request'
         run: |
           test -f coverage/coverage-summary.json || { echo "no istanbul summary found, so nothing was recorded"; exit 1; }
-          COVERAGE_ROOT="$PWD" python3 "$RUNNER_TEMP/coverage_point.py" --istanbul coverage/coverage-summary.json
+          COVERAGE_ROOT="$PWD" python3 "$RUNNER_TEMP/coverage_point.py" --istanbul coverage/coverage-summary.json --source-path src
           git config user.name irvan-putra
           git config user.email irvan.putra@gmail.com
           git add coverage-history.json
@@ -77,7 +77,7 @@ jobs:
           while [ "${attempt}" -le 5 ]; do
             git fetch -q origin main
             git reset -q --hard origin/main
-            COVERAGE_ROOT="$PWD" python3 "$RUNNER_TEMP/coverage_point.py" --istanbul coverage/coverage-summary.json
+            COVERAGE_ROOT="$PWD" python3 "$RUNNER_TEMP/coverage_point.py" --istanbul coverage/coverage-summary.json --source-path src
             git config user.name irvan-putra
             git config user.email irvan.putra@gmail.com
             git add coverage-history.json
